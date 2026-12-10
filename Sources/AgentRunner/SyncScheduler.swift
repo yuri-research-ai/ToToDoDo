@@ -1,10 +1,9 @@
 import Core
 import Foundation
 
-/// Runs source syncs on a per-source interval (0 = off). State lives in UserDefaults.
+/// Runs MCP server syncs on a per-server interval (0 = off). State lives in UserDefaults.
 @MainActor
 public final class SyncScheduler: ObservableObject {
-    public static let sources: [(LinkSource, String)] = [(.youtrack, "YouTrack"), (.slack, "Slack"), (.gdoc, "Google Docs / Sheets")]
     public static let choices: [Int] = [0, 30, 60, 120, 240, 480]
 
     private weak var runner: AgentRunner?
@@ -17,15 +16,15 @@ public final class SyncScheduler: ObservableObject {
         self.defaults = defaults
     }
 
-    public func interval(_ s: LinkSource) -> Int { defaults.integer(forKey: "syncInterval.\(s.rawValue)") }
+    public func interval(_ server: String) -> Int { defaults.integer(forKey: "syncInterval.\(server)") }
 
-    public func setInterval(_ s: LinkSource, minutes: Int) {
-        defaults.set(minutes, forKey: "syncInterval.\(s.rawValue)")
-        Log.shared.info(.agent, "sync interval", ["source": .string(s.rawValue), "minutes": .int(minutes)])
+    public func setInterval(_ server: String, minutes: Int) {
+        defaults.set(minutes, forKey: "syncInterval.\(server)")
+        Log.shared.info(.agent, "sync interval", ["server": .string(server), "minutes": .int(minutes)])
         objectWillChange.send()
     }
 
-    public func lastRun(_ s: LinkSource) -> Date? { defaults.object(forKey: "syncLast.\(s.rawValue)") as? Date }
+    public func lastRun(_ server: String) -> Date? { defaults.object(forKey: "syncLast.\(server)") as? Date }
 
     public func start() {
         timer?.invalidate()
@@ -35,20 +34,20 @@ public final class SyncScheduler: ObservableObject {
         tick()
     }
 
-    /// Enqueues every source whose interval has elapsed. Returns what was enqueued.
+    /// Enqueues every connected server whose interval has elapsed. Returns their names.
     @discardableResult
-    public func tick() -> [LinkSource] {
+    public func tick(servers: [String]? = nil) -> [String] {
         guard let runner else { return [] }
-        var started: [LinkSource] = []
-        for (s, _) in Self.sources {
-            let minutes = interval(s)
+        var started: [String] = []
+        for name in servers ?? runner.catalog.connected.map(\.name) {
+            let minutes = interval(name)
             guard minutes > 0 else { continue }
-            if let last = lastRun(s), now().timeIntervalSince(last) < TimeInterval(minutes * 60) { continue }
-            defaults.set(now(), forKey: "syncLast.\(s.rawValue)")
-            runner.sync(s, trigger: "schedule")
-            started.append(s)
+            if let last = lastRun(name), now().timeIntervalSince(last) < TimeInterval(minutes * 60) { continue }
+            defaults.set(now(), forKey: "syncLast.\(name)")
+            runner.syncServer(name, trigger: "schedule")
+            started.append(name)
         }
-        if !started.isEmpty { Log.shared.info(.agent, "scheduled sync", ["sources": .string(started.map(\.rawValue).joined(separator: ","))]) }
+        if !started.isEmpty { Log.shared.info(.agent, "scheduled sync", ["servers": .string(started.joined(separator: ","))]) }
         return started
     }
 }

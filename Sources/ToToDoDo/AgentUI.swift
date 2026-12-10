@@ -244,14 +244,18 @@ struct PermissionCard: View {
 
 struct SyncMenu: View {
     @EnvironmentObject var runner: AgentRunner
+    @ObservedObject private var catalog: McpCatalog = AppEnvironment.shared.runner.catalog
 
     var body: some View {
         Menu {
             Button("All sources") { runner.sync() }
+                .disabled(catalog.connected.isEmpty)
             Divider()
-            Button("YouTrack") { runner.sync(.youtrack) }
-            Button("Slack") { runner.sync(.slack) }
-            Button("Google Docs / Sheets") { runner.sync(.gdoc) }
+            ForEach(catalog.connected) { s in
+                Button(s.name) { runner.syncServer(s.name) }
+            }
+            Button(catalog.refreshing ? "Refreshing server list…" : "Refresh server list") { catalog.refresh(profile: runner.profile) }
+                .disabled(catalog.refreshing)
             Divider()
             Button("Close in sources now") {
                 try? runner.store.releaseDeferredOutbox()
@@ -320,6 +324,7 @@ struct AgentMenuItems: View {
 
 struct AgentSettings: View {
     @EnvironmentObject var runner: AgentRunner
+    @ObservedObject private var catalog: McpCatalog = AppEnvironment.shared.runner.catalog
     @EnvironmentObject var scheduler: SyncScheduler
     @AppStorage("youtrackBaseURL") private var youtrackBase = ""
     @LocalState private var editing: HarnessProfile?
@@ -338,17 +343,23 @@ struct AgentSettings: View {
                     .sFont(.caption).foregroundStyle(.secondary)
             }
             Section("Scheduled sync") {
-                ForEach(SyncScheduler.sources, id: \.0) { s, title in
+                ForEach(runner.catalog.servers) { s in
                     HStack {
-                        Picker(title, selection: Binding(get: { scheduler.interval(s) }, set: { scheduler.setInterval(s, minutes: $0) })) {
+                        Picker(s.name, selection: Binding(get: { scheduler.interval(s.name) }, set: { scheduler.setInterval(s.name, minutes: $0) })) {
                             ForEach(SyncScheduler.choices, id: \.self) { m in
                                 Text(m == 0 ? "off" : m < 60 ? "every \(m) min" : "every \(m / 60) h").tag(m)
                             }
                         }
-                        if let d = scheduler.lastRun(s) {
+                        .disabled(s.status != .connected)
+                        if let d = runner.lastSync(s.name) {
                             Text(d.formatted(.relative(presentation: .named))).sFont(.caption).foregroundStyle(.secondary)
                         }
                     }
+                }
+                HStack {
+                    Button(runner.catalog.refreshing ? "Refreshing…" : "Refresh server list") { runner.catalog.refresh(profile: runner.profile) }
+                        .disabled(runner.catalog.refreshing)
+                    if let e = runner.catalog.error { Text(e).sFont(.caption).foregroundStyle(.red) }
                 }
                 Text("Every run costs tokens. Prompts: integrations/sync-*.md.").sFont(.caption).foregroundStyle(.secondary)
                 TextField("YouTrack address", text: $youtrackBase, prompt: Text("https://company.youtrack.cloud"))
@@ -442,12 +453,43 @@ struct ProfileEditor: View {
     }
 }
 
-struct SourceMenu: View {
+/// Sidebar "Sources": every MCP server the agent can use.
+struct ServersSection: View {
     @EnvironmentObject var runner: AgentRunner
-    let source: LinkSource
+    @ObservedObject private var catalog: McpCatalog = AppEnvironment.shared.runner.catalog
 
     var body: some View {
-        Button("Sync \(source.title)") { runner.sync(source) }
-            .disabled(![.youtrack, .slack, .gdoc, .gsheet].contains(source))
+        Section {
+            ForEach(catalog.servers) { s in
+                SidebarRow(item: .server(s.name), subtitle: subtitle(s))
+                    .opacity(s.status == .connected ? 1 : 0.55)
+                    .contextMenu {
+                        Button("Sync \(s.name)") { runner.syncServer(s.name) }.disabled(s.status != .connected)
+                        Button("Refresh server list") { catalog.refresh(profile: runner.profile) }
+                    }
+            }
+            if catalog.servers.isEmpty {
+                Button(catalog.refreshing ? "Looking for MCP servers…" : "Find MCP servers") { catalog.refresh(profile: runner.profile) }
+                    .buttonStyle(.link)
+                    .disabled(catalog.refreshing)
+            }
+        } header: {
+            HStack {
+                Text("Sources")
+                Spacer()
+                if catalog.refreshing { ProgressView().controlSize(.mini) }
+            }
+        }
+    }
+
+    func subtitle(_ s: McpServerEntry) -> String? {
+        switch s.status {
+        case .needsAuth: return "needs authentication"
+        case .failed: return "not connected"
+        case .unknown: return nil
+        case .connected:
+            guard let d = runner.lastSync(s.name) else { return "never synced" }
+            return "synced \(d.formatted(.relative(presentation: .named)))"
+        }
     }
 }

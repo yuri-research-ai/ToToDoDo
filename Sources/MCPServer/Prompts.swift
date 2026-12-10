@@ -165,7 +165,37 @@ public enum AgentPrompts {
         """
     )
 
-    public static let all: [AgentPrompt] = [syncYouTrack, syncSlack, syncGoogle, processOutbox, dailyTriage, processMaterial]
+    /// Any other MCP server: find what waits for the user's action there.
+    public static func syncServer(name: String, toolPrefix: String) -> AgentPrompt {
+        AgentPrompt(
+            name: "sync-mcp",
+            title: "Sync \(name)",
+            description: "Import items that need the user's action from any MCP server.",
+            text: """
+            # Sync MCP server `\(name)` → ToToDoDo
+
+            Goal: things in `\(name)` that are waiting for the user's own action become tasks. Tool names of this server \
+            start with `\(toolPrefix)`.
+
+            1. Look at the server's tools and decide whether it has anything like work items for a person: assigned \
+            issues or tickets, review or approval requests, mentions, messages awaiting a reply, action items, alerts \
+            addressed to the user. Prefer search/list tools filtered to the current user and to open items. If the server \
+            only provides reference data or infrastructure operations, create nothing and say so in one line.
+            2. Use only read tools. Never change anything in `\(name)`.
+            3. For each item that needs the user's action, upsert a task (`upsert_tasks` for several at once) with \
+            `source: other`, `external_id: "mcp:\(name):<stable id of the item>"`, `url` if there is one, \
+            `external_title` as shown there, `title` — what the user has to do (verb first), `notes` — context and the \
+            original wording, `due` if the item has a deadline.
+            4. If you could see the complete list of the user's open items, call `sync_report` with `source: other`, \
+            `external_id_prefix: "mcp:\(name):"` and all their ids. Otherwise skip it.
+
+            \(rules)
+            """
+        )
+    }
+
+    public static let all: [AgentPrompt] = [syncYouTrack, syncSlack, syncGoogle, processOutbox, dailyTriage, processMaterial,
+                                            syncServer(name: "<server>", toolPrefix: "mcp__<server>__")]
 
     public static func named(_ n: String) -> AgentPrompt? { all.first { $0.name == n } }
 }

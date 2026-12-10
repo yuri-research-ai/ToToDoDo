@@ -1,3 +1,4 @@
+import AgentRunner
 import AppKit
 import Core
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case inbox, today, upcoming, waiting, all, done, materials
     case source(LinkSource)
+    case server(String)
     case project(String)
 
     var title: String {
@@ -17,6 +19,7 @@ enum SidebarItem: Hashable {
         case .done: "Done"
         case .materials: "Materials"
         case .source(let s): s.title
+        case .server(let n): n
         case .project(let p): p
         }
     }
@@ -31,6 +34,7 @@ enum SidebarItem: Hashable {
         case .done: "checkmark.circle"
         case .materials: "doc.text"
         case .source: "link"
+        case .server: "server.rack"
         case .project: "folder"
         }
     }
@@ -132,6 +136,7 @@ final class AppModel: ObservableObject {
         case .source(let s): base = tasks.filter { $0.isOpen && $0.links.contains { $0.source == s } }
         case .project(let p): base = tasks.filter { $0.isOpen && $0.project == p }
         case .materials: base = []
+        case .server(let n): base = tasks.filter { $0.isOpen && $0.links.contains { ServerRecipe.owns(server: n, link: $0) } }
         }
         let q = search.trimmingCharacters(in: .whitespaces)
         let filtered = q.isEmpty ? base : base.filter { t in

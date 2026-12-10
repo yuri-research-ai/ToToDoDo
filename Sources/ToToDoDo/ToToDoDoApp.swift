@@ -67,6 +67,7 @@ final class AppEnvironment {
         // Pending outbox from a previous session.
         runner.outboxChanged()
         scheduler.start()
+        runner.catalog.refresh(profile: runner.profile)
 
         let n = Notifier.shared
         n.setUp()

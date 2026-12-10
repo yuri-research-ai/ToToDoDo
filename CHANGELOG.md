@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- Sources: every MCP server available to the agent (from `claude mcp list`) is listed with its status and last sync; click one to see its tasks.
+- Sync any server: YouTrack, Slack and Google use their recipes, every other server a generic “what is waiting for me” recipe (read-only, `mcp:<server>:<id>` links).
+- Per-server sync schedule in Settings → Agent.
+- `sync_report` for source `other` is scoped by an external id prefix.
+
 ## 0.4.1
 
 - English interface.

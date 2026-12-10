@@ -704,11 +704,14 @@ public final class TaskStore: @unchecked Sendable {
     /// The agent reports every open item of a source. Links not in the list are
     /// marked closed in the source; their open tasks are returned so the UI can
     /// show them (the task itself is not auto-closed — the user decides).
-    public func syncReport(source: LinkSource, openExternalIDs: [String], actor: String, trace: String? = nil) throws -> [TaskItem] {
+    /// `prefix` limits the report to links whose external id starts with it (one MCP
+    /// server among many sharing source `other`, e.g. "mcp:nebius:").
+    public func syncReport(source: LinkSource, prefix: String? = nil, openExternalIDs: [String], actor: String, trace: String? = nil) throws -> [TaskItem] {
         let trace = trace ?? Trace.new()
         return try write("syncReport") { () throws -> [TaskItem] in
             let open = Set(openExternalIDs)
             let links = try db.query("SELECT * FROM task_links WHERE source = ?", source.rawValue).map(decodeLink)
+                .filter { prefix == nil || $0.externalID.hasPrefix(prefix!) }
             var affected: [String] = []
             let t = now()
             for var l in links {

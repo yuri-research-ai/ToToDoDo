@@ -41,7 +41,7 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
         #expect(!names.contains { $0.contains("delete") })
 
         let prompts = try await rpc(s, "prompts/list")
-        #expect(prompts["result"]?["prompts"]?.array?.count == 6)
+        #expect(prompts["result"]?["prompts"]?.array?.count == 7)
         let p = try await rpc(s, "prompts/get", ["name": "process-outbox"])
         #expect(p["result"]?["messages"]?.array?.first?["content"]?["text"]?.string?.contains("claim_outbox") == true)
 
@@ -285,5 +285,23 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
         #expect(after.items.first?.dueAt != nil)
         let (_, bad) = try await call(s, "save_minutes", ["id": .string(m.id), "minutes": "x", "action_items": [["text": "y", "due": "someday"]]])
         #expect(bad)
+    }
+}
+
+@Suite struct GenericSourceTests {
+    @Test func syncReportScopedByPrefix() async throws {
+        let store = try TaskStore.inMemory()
+        let s = MCPServer(store: store, token: testToken)
+        _ = try await call(s, "upsert_tasks", ["items": [
+            ["source": "other", "external_id": "mcp:nebius:a", "title": "n-a"],
+            ["source": "other", "external_id": "mcp:nebius:b", "title": "n-b"],
+            ["source": "other", "external_id": "mcp:meetings:x", "title": "m-x"],
+        ]])
+        let (_, err) = try await call(s, "sync_report", ["source": "other", "open_external_ids": []])
+        #expect(err, "other without a prefix is refused")
+        let (r, _) = try await call(s, "sync_report", ["source": "other", "external_id_prefix": "mcp:nebius:", "open_external_ids": ["mcp:nebius:a"]])
+        #expect(r["closed_in_source"]?.array?.compactMap { $0["title"]?.string } == ["n-b"])
+        let meetings = try #require(try store.task(source: .other, externalID: "mcp:meetings:x"))
+        #expect(meetings.links.first?.closedInSourceAt == nil)
     }
 }

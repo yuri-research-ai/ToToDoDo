@@ -103,11 +103,11 @@ struct SidebarView: View {
                     SidebarRow(item: item)
                 }
             }
-            if !model.sources.isEmpty {
-                Section("Sources") {
-                    ForEach(model.sources, id: \.self) { s in
-                        SidebarRow(item: .source(s), subtitle: model.syncTimes[s].map { "updated \(relative($0))" })
-                            .contextMenu { SourceMenu(source: s) }
+            ServersSection()
+            if model.sources.contains(where: { [.github, .other].contains($0) }) {
+                Section("Links") {
+                    ForEach(model.sources.filter { [.github, .other].contains($0) }, id: \.self) { s in
+                        SidebarRow(item: .source(s))
                     }
                 }
             }

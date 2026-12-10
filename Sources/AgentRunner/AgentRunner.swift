@@ -13,9 +13,11 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
     public var traceID: String
     public var taskIDs: [String]
     public var materialID: String?
+    /// MCP server a sync run is for.
+    public var serverName: String?
 
     public init(id: String = ULID.make(), profileID: String, trigger: String, title: String, prompt: String,
-                traceID: String = Trace.new(), taskIDs: [String] = [], materialID: String? = nil) {
+                traceID: String = Trace.new(), taskIDs: [String] = [], materialID: String? = nil, serverName: String? = nil) {
         self.id = id
         self.profileID = profileID
         self.trigger = trigger
@@ -24,6 +26,7 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
         self.traceID = traceID
         self.taskIDs = taskIDs
         self.materialID = materialID
+        self.serverName = serverName
     }
 }
 
@@ -61,6 +64,7 @@ public final class AgentRunner: ObservableObject {
     public let store: TaskStore
     public let profiles: ProfileStore
     public let broker: PermissionBroker
+    public let catalog = McpCatalog()
     let bridgeExecutable: String
 
     @Published public private(set) var current: LiveRun?
@@ -159,20 +163,32 @@ public final class AgentRunner: ObservableObject {
     }
 
     /// "Синхронизировать": all sources, or one.
+    /// "Sync": every connected MCP server, or the servers behind one link source.
     public func sync(_ source: LinkSource? = nil, trigger: String = "sync") {
-        guard let p = profile else { return }
-        let prompts: [AgentPrompt]
-        switch source {
-        case .youtrack: prompts = [AgentPrompts.syncYouTrack]
-        case .slack: prompts = [AgentPrompts.syncSlack]
-        case .gdoc, .gsheet: prompts = [AgentPrompts.syncGoogle]
-        case .github, .other: prompts = []
-        case nil: prompts = [AgentPrompts.syncYouTrack, AgentPrompts.syncSlack, AgentPrompts.syncGoogle]
+        let servers = catalog.connected.filter { s in
+            guard let source else { return true }
+            switch ServerRecipe.of(s.name) {
+            case .youtrack: return source == .youtrack
+            case .slack: return source == .slack
+            case .google: return source == .gdoc || source == .gsheet
+            case .generic: return false
+            }
         }
-        for pr in prompts where !queue.contains(where: { $0.title == pr.title }) && active?.title != pr.title {
-            enqueue(RunRequest(profileID: p.id, trigger: trigger, title: pr.title, prompt: pr.text + Self.sourceContext(for: pr.name)))
-        }
+        for s in servers { syncServer(s.name, trigger: trigger) }
     }
+
+    /// Sync one MCP server with its recipe (YouTrack, Slack, Google or the generic one).
+    public func syncServer(_ name: String, trigger: String = "sync") {
+        guard let p = profile else { return }
+        let entry = catalog.server(name) ?? McpServerEntry(name: name, status: .unknown)
+        let title = "Sync \(name)"
+        if queue.contains(where: { $0.title == title }) || active?.title == title { return }
+        let recipe = ServerRecipe.of(name)
+        let context = recipe == .youtrack ? Self.sourceContext(for: "sync-youtrack") : ""
+        enqueue(RunRequest(profileID: p.id, trigger: trigger, title: title, prompt: ServerRecipe.prompt(for: entry) + context, serverName: name))
+    }
+
+    public func lastSync(_ server: String) -> Date? { UserDefaults.standard.object(forKey: "syncDone.\(server)") as? Date }
 
     /// Facts the tools cannot tell the agent, from Settings.
     public nonisolated static func sourceContext(for prompt: String, defaults: UserDefaults = .standard) -> String {
@@ -357,6 +373,10 @@ public final class AgentRunner: ObservableObject {
         if let mid = r.materialID, (try? store.material(id: mid))?.status == .processing {
             let why = status == .succeeded ? "the agent did not save minutes" : (failure ?? status.rawValue)
             try? store.setMaterialStatus(id: mid, .failed, error: why)
+        }
+
+        if let server = r.serverName, status == .succeeded {
+            UserDefaults.standard.set(Date(), forKey: "syncDone.\(server)")
         }
 
         rec = live.record

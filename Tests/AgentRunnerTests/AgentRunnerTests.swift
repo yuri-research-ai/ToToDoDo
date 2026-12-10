@@ -287,14 +287,15 @@ func tempDir(_ name: String = "tt") -> URL {
         let sched = SyncScheduler(runner: runner, defaults: defaults)
         var t = Date(timeIntervalSince1970: 1_800_000_000)
         sched.now = { t }
-        #expect(sched.tick().isEmpty, "all off by default")
-        sched.setInterval(.youtrack, minutes: 60)
-        #expect(sched.tick() == [.youtrack])
-        #expect(sched.tick().isEmpty, "not again within the interval")
+        let servers = ["youtrack", "nebius"]
+        #expect(sched.tick(servers: servers).isEmpty, "all off by default")
+        sched.setInterval("youtrack", minutes: 60)
+        #expect(sched.tick(servers: servers) == ["youtrack"])
+        #expect(sched.tick(servers: servers).isEmpty, "not again within the interval")
         t = t.addingTimeInterval(61 * 60)
-        #expect(sched.tick() == [.youtrack])
+        #expect(sched.tick(servers: servers) == ["youtrack"])
         // The second sync is queued behind the first one, not duplicated.
-        #expect(runner.queue.filter { $0.title == "Sync YouTrack" }.count <= 1)
+        #expect(runner.queue.filter { $0.title == "Sync youtrack" }.count <= 1)
         runner.stop()
     }
 }
@@ -331,5 +332,41 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(after.error == "the agent did not save minutes")
         #expect(after.runID == r.history.first?.id)
         #expect(r.history.first?.prompt.contains(m.id) == true)
+    }
+}
+
+
+@Suite struct CatalogTests {
+    @Test func parseMcpList() {
+        let out = """
+        Checking MCP server health…
+
+        claude.ai slack: https://example.invalid/mcp?key=SECRET - ✔ Connected
+        plugin:slack-by-salesforce:slack: npx -y something --token abc - ! Needs authentication
+        youtrack: docker run -e TOKEN=x yt - ✔ Connected
+        broken: /bin/nope - ✗ Failed to connect
+        totododo: /Applications/ToToDoDo.app/Contents/MacOS/ToToDoDo mcp-stdio - ✔ Connected
+        """
+        let list = McpCatalog.parse(out)
+        #expect(list.map(\.name) == ["claude.ai slack", "plugin:slack-by-salesforce:slack", "youtrack", "broken"])
+        #expect(list.map(\.status) == [.connected, .needsAuth, .connected, .failed])
+        #expect(!String(describing: list).contains("SECRET"))
+        #expect(list[0].toolPrefix == "mcp__claude_ai_slack__")
+        #expect(list[1].toolPrefix == "mcp__plugin_slack-by-salesforce_slack__")
+    }
+
+    @Test func recipesAndOwnership() {
+        #expect(ServerRecipe.of("youtrack") == .youtrack)
+        #expect(ServerRecipe.of("claude.ai slack") == .slack)
+        #expect(ServerRecipe.of("Google Drive") == .google)
+        #expect(ServerRecipe.of("nebius") == .generic)
+        let n = TaskLink(taskID: "t", source: .other, externalID: "mcp:nebius:42")
+        #expect(ServerRecipe.owns(server: "nebius", link: n))
+        #expect(!ServerRecipe.owns(server: "claude.ai Meetings", link: n))
+        #expect(ServerRecipe.owns(server: "youtrack", link: TaskLink(taskID: "t", source: .youtrack, externalID: "IS-1")))
+        let p = ServerRecipe.prompt(for: McpServerEntry(name: "nebius", status: .connected))
+        #expect(p.contains("mcp:nebius:"))
+        #expect(p.contains("mcp__nebius__"))
+        #expect(ServerRecipe.prompt(for: McpServerEntry(name: "youtrack", status: .connected)).contains("mcp__youtrack__"))
     }
 }

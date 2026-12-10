@@ -134,11 +134,10 @@ struct LiveSyncTests {
     }
 
     @Test func syncTwiceNoDuplicates() async throws {
-        let which = ProcessInfo.processInfo.environment["TOTODODO_LIVE_SYNC"] ?? "youtrack"
-        let source: LinkSource = which == "slack" ? .slack : .youtrack
+        let server = ProcessInfo.processInfo.environment["TOTODODO_LIVE_SYNC"] ?? "youtrack"
         let base = LiveClaudeTests()
-        let (runner, store, server, _) = try base.setUp(answer: .deny)
-        defer { server.stop() }
+        let (runner, store, server_, _) = try base.setUp(answer: .deny)
+        defer { server_.stop() }
         var p = runner.profiles.get("claude")!
         p.timeoutMinutes = 12
         runner.profiles.save(p)
@@ -148,21 +147,24 @@ struct LiveSyncTests {
             if Self.readOnly(req.tool) { log.allowed.append(req.tool); runner.broker.answer(req.id, .allowOnce) }
             else { log.denied.append(req.tool); runner.broker.answer(req.id, .deny) }
         }
+        func mine() throws -> [TaskItem] {
+            try store.tasks(TaskFilter(statuses: nil)).filter { $0.links.contains { ServerRecipe.owns(server: server, link: $0) } }
+        }
         var counts: [Int] = []
         for round in 1...2 {
-            runner.sync(source)
+            runner.syncServer(server)
             try await base.waitIdle(runner)
             let rec = try #require(runner.history.first)
-            let n = try store.tasks(TaskFilter(statuses: nil, source: source)).count
+            let n = try mine().count
             counts.append(n)
-            print("LIVE sync \(which) round \(round):", rec.status, rec.error ?? "", "tasks:", n, String(format: "%.0fs", rec.duration ?? 0))
-            print(rec.logTail.split(separator: "\n").suffix(4).joined(separator: "\n"))
+            print("LIVE sync \(server) round \(round):", rec.status, rec.error ?? "", "tasks:", n, String(format: "%.0fs", rec.duration ?? 0))
+            print(rec.logTail.split(separator: "\n").suffix(3).joined(separator: "\n"))
         }
         print("allowed:", Set(log.allowed).sorted(), "denied:", Set(log.denied).sorted())
-        let ids = try store.tasks(TaskFilter(statuses: nil, source: source)).flatMap { $0.links.filter { $0.source == source }.map(\.externalID) }
+        let ids = try mine().flatMap { $0.links.map(\.externalID) }
         #expect(Set(ids).count == ids.count, "one task per external id")
-        #expect(counts[0] == counts[1] || counts[1] - counts[0] <= 1, "second run adds no duplicates")
-        print("SAMPLE:", try store.tasks(TaskFilter(statuses: nil, source: source, limit: 5)).map { "\($0.title) [\($0.links.first?.externalID ?? "")]" })
+        #expect(counts[1] - counts[0] <= 1, "second run adds no duplicates")
+        print("SAMPLE:", try mine().prefix(5).map { "\($0.title) [\($0.links.first?.externalID ?? "")]" })
     }
 }
 

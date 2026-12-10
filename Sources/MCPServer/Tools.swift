@@ -432,16 +432,20 @@ public enum TaskTools {
                 description: """
                 After syncing a source, report the complete list of external_ids that are still open there. Links of that source \
                 that are not in the list are marked 'closed in source', and the affected open tasks are returned so you can tell \
-                the user (they are not closed automatically). Call only with a complete list, never a partial page.
+                the user (they are not closed automatically). Call only with a complete list, never a partial page. For source \
+                `other`, always pass `external_id_prefix` (e.g. "mcp:<server>:") so only that server's items are considered.
                 """,
                 inputSchema: obj([
                     "source": ["type": "string", "enum": sourceEnum],
+                    "external_id_prefix": ["type": "string", "description": "Only links whose external_id starts with this. Required for source other."],
                     "open_external_ids": ["type": "array", "items": ["type": "string"]],
                 ], required: ["source", "open_external_ids"])
             ) { a, ctx in
                 guard let s = try Args.source(a) else { throw ToolError("'source' is required") }
                 guard let ids = try Args.strings(a, "open_external_ids") else { throw ToolError("'open_external_ids' is required") }
-                let affected = try store.syncReport(source: s, openExternalIDs: ids, actor: ctx.agent, trace: ctx.traceID)
+                let prefix = Args.string(a, "external_id_prefix")?.nilIfBlankTool
+                if s == .other, prefix == nil { throw ToolError("source 'other' needs 'external_id_prefix' (e.g. \"mcp:<server>:\")") }
+                let affected = try store.syncReport(source: s, prefix: prefix, openExternalIDs: ids, actor: ctx.agent, trace: ctx.traceID)
                 return ["closed_in_source": .array(affected.map { Encode.task($0, brief: true) })]
             },
             MCPTool(
@@ -481,4 +485,8 @@ public enum TaskTools {
             },
         ]
     }
+}
+
+extension String {
+    var nilIfBlankTool: String? { trimmingCharacters(in: .whitespaces).isEmpty ? nil : self }
 }
