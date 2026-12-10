@@ -53,6 +53,7 @@ final class AppModel: ObservableObject {
     @Published var search = ""
     @Published var mode: ListMode = .list
     @Published var showInspector = true
+    @Published var showPalette = false
     @Published var lastError: String?
     /// Ids of tasks that just completed, for the completion animation.
     @Published var justCompleted: Set<String> = []

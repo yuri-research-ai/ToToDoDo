@@ -199,6 +199,9 @@ struct AppCommands: Commands {
                 .keyboardShortcut("n")
         }
         CommandMenu("Задачи") {
+            Button("Палитра команд") { model.showPalette = true }
+                .keyboardShortcut("k")
+            Divider()
             Button("Готово / вернуть") { model.toggleDoneSelected() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.selection.isEmpty)

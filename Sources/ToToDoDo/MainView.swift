@@ -59,6 +59,7 @@ struct MainView: View {
             }
         }
         .navigationTitle(model.sidebar.title)
+        .sheet(isPresented: $model.showPalette) { CommandPalette() }
     }
 }
 
