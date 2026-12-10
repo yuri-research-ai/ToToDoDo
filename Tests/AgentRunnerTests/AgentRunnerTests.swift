@@ -119,7 +119,7 @@ func tempDir(_ name: String = "tt") -> URL {
     @Test func userAnswersAndAlwaysAllowPersists() async throws {
         let (b, ps) = broker()
         b.registerRun("r", profile: "claude")
-        let t = Task { await b.request(runID: "r", tool: "Bash", input: ["command": "git status"], trace: nil) }
+        let t = Task { await b.request(runID: "r", tool: "Bash", input: ["command": "git commit -m wip"], trace: nil) }
         var req: PermissionRequest?
         for _ in 0..<100 {
             req = b.current.first
@@ -127,12 +127,12 @@ func tempDir(_ name: String = "tt") -> URL {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         let r = try #require(req)
-        #expect(r.suggestedRule == "Bash(git status)")
+        #expect(r.suggestedRule == "Bash(git commit:*)")
         b.answer(r.id, .allowAlways)
         #expect(await t.value == .allowAlways)
-        #expect(ps.get("claude")?.allowedTools.contains("Bash(git status)") == true)
+        #expect(ps.get("claude")?.allowedTools.contains("Bash(git commit:*)") == true)
         // Next identical call passes by rule.
-        #expect(await b.request(runID: "r", tool: "Bash", input: ["command": "git status"], trace: nil) == .allowOnce)
+        #expect(await b.request(runID: "r", tool: "Bash", input: ["command": "git commit -m other"], trace: nil) == .allowOnce)
     }
 
     @Test func timeoutDenies() async {

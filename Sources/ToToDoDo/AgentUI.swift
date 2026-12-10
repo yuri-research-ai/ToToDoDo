@@ -475,6 +475,14 @@ struct ProfileEditor: View {
         self.onRevoke = onRevoke
     }
 
+    var approvalHelp: String {
+        switch profile.approval {
+        case .ask: "Every call outside the allowed list below is asked."
+        case .autoReads: "Reads run without asking: MCP get/list/search/read tools, file reads, read-only shell (ls, grep, git log…). Writes, other commands and anything touching secrets (.env, keys, credentials) are asked."
+        case .claudeAuto: "Claude Code's auto mode decides what is safe, as in your console. Fewest questions; the agent may change files and run commands without asking."
+        }
+    }
+
     var body: some View {
         Section("Profile “\(profile.name)”") {
             TextField("Title", text: $profile.name)
@@ -493,6 +501,12 @@ struct ProfileEditor: View {
             Text("MCP servers added with local or project scope (claude mcp add -s local) load only in their folder. Set it here to use them, e.g. ~.")
                 .sFont(.caption).foregroundStyle(.secondary)
             if profile.kind == .claudeCode { TextField("Model", text: $profile.model, prompt: Text("default")) }
+            Picker("Approvals", selection: $profile.approval) {
+                ForEach(ApprovalMode.allCases, id: \.self) { m in
+                    if m != .claudeAuto || profile.kind == .claudeCode { Text(m.title).tag(m) }
+                }
+            }
+            Text(approvalHelp).sFont(.caption).foregroundStyle(.secondary)
             Stepper("Run timeout: \(profile.timeoutMinutes) min", value: $profile.timeoutMinutes, in: 1...120)
             Stepper("Wait for a permission answer: \(profile.permissionTimeoutSeconds) s", value: $profile.permissionTimeoutSeconds, in: 15...1800, step: 15)
             Button("Save") { onSave(profile) }

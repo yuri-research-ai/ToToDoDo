@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9
+
+- Fewer approval questions. Profile setting "Approvals": Ask for everything / Auto-approve reads (new default) / Claude auto mode (like the console).
+- Auto-approve reads: MCP get/list/search/read tools, file reads and read-only shell chains (ls, grep, git log/status/diff…) run without asking; writes, other commands and anything touching secrets are still asked.
+- "Always allow" for a shell command saves its prefix (`Bash(git log:*)`); prefix rules never match chained commands; destructive commands and interpreters stay exact.
+
 ## 0.4.8
 
 - Calendar view (⌥⌘3): month grid with due and start days, a "No date" column; drop a task on a day to set its due date, with ⌥ its start date.

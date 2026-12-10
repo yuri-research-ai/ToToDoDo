@@ -81,6 +81,10 @@ public final class PermissionBroker: @unchecked Sendable {
             Log.shared.info(.permission, "allowed by rule", ["tool": .string(tool), "profile": .string(profileID)], trace: trace)
             return .allowOnce
         }
+        if profile.approval != .ask, ReadOnlyPolicy.isReadOnly(tool: tool, argument: arg) {
+            Log.shared.info(.permission, "allowed read-only", ["tool": .string(tool), "argument": .of(arg), "profile": .string(profileID)], trace: trace)
+            return .allowOnce
+        }
         let now = Date()
         let req = PermissionRequest(id: ULID.make(), runID: runID, profileID: profileID, tool: tool, argument: arg, input: input,
                                     created: now, deadline: now.addingTimeInterval(TimeInterval(profile.permissionTimeoutSeconds)))

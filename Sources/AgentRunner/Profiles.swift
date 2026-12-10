@@ -18,6 +18,24 @@ public enum HarnessKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// How much the agent may do without asking.
+public enum ApprovalMode: String, Codable, CaseIterable, Sendable {
+    /// Everything outside the allowed rules is asked.
+    case ask
+    /// Reads (MCP get/list/search…, read-only shell, file reads) run without asking; secrets paths are still asked.
+    case autoReads
+    /// Claude Code's own auto mode decides (like the console); ToToDoDo is asked only when it escalates.
+    case claudeAuto
+
+    public var title: String {
+        switch self {
+        case .ask: "Ask for everything"
+        case .autoReads: "Auto-approve reads"
+        case .claudeAuto: "Claude auto mode (like the console)"
+        }
+    }
+}
+
 public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var name: String
@@ -32,9 +50,12 @@ public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
     public var timeoutMinutes: Int
     /// Unanswered permission requests are denied after this many seconds.
     public var permissionTimeoutSeconds: Int
+    public var approval: ApprovalMode
 
     public init(id: String = ULID.make(), name: String, kind: HarnessKind, command: String, workingDirectory: String = "",
-                allowedTools: [String], model: String = "", timeoutMinutes: Int = 15, permissionTimeoutSeconds: Int = 180) {
+                allowedTools: [String], model: String = "", timeoutMinutes: Int = 15, permissionTimeoutSeconds: Int = 180,
+                approval: ApprovalMode = .autoReads) {
+        self.approval = approval
         self.id = id
         self.name = name
         self.kind = kind
@@ -44,6 +65,21 @@ public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
         self.model = model
         self.timeoutMinutes = timeoutMinutes
         self.permissionTimeoutSeconds = permissionTimeoutSeconds
+    }
+
+    /// Profiles saved before `approval` existed load with the default mode.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decode(HarnessKind.self, forKey: .kind)
+        command = try c.decode(String.self, forKey: .command)
+        workingDirectory = try c.decodeIfPresent(String.self, forKey: .workingDirectory) ?? ""
+        allowedTools = try c.decodeIfPresent([String].self, forKey: .allowedTools) ?? []
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? ""
+        timeoutMinutes = try c.decodeIfPresent(Int.self, forKey: .timeoutMinutes) ?? 15
+        permissionTimeoutSeconds = try c.decodeIfPresent(Int.self, forKey: .permissionTimeoutSeconds) ?? 180
+        approval = try c.decodeIfPresent(ApprovalMode.self, forKey: .approval) ?? .autoReads
     }
 
     public static let claudeDefault = HarnessProfile(id: "claude", name: "Claude Code", kind: .claudeCode, command: "claude",
@@ -64,6 +100,8 @@ public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
                 guard name == tool, let argument else { continue }
                 if pattern.hasSuffix(":*") || pattern.hasSuffix("*") {
                     pattern = String(pattern.dropLast(pattern.hasSuffix(":*") ? 2 : 1))
+                    // A prefix must not let anything be chained after it.
+                    if tool == "Bash", isCompound(argument) { continue }
                     if argument.hasPrefix(pattern) { return true }
                 } else if argument == pattern {
                     return true
@@ -73,10 +111,36 @@ public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
         return false
     }
 
-    /// The narrowest rule that allows this call again.
+    /// The rule "Always allow" saves: for a simple shell command its command and
+    /// subcommand (`Bash(git log:*)`), for a chained one the exact text.
     public static func rule(tool: String, argument: String?) -> String {
-        if tool == "Bash", let a = argument, !a.isEmpty { return "Bash(\(a))" }
+        if tool == "Bash", let a = argument?.trimmingCharacters(in: .whitespacesAndNewlines), !a.isEmpty {
+            if isCompound(a) { return "Bash(\(a))" }
+            let words = a.split(separator: " ").map(String.init)
+            if exactOnly.contains(words[0]) || (words[0] == "git" && words.count > 1 && exactOnlyGit.contains(words[1])) {
+                return "Bash(\(a))"
+            }
+            var head = [words[0]]
+            if words.count > 1, let w = words.dropFirst().first, w.range(of: #"^[a-z][a-z0-9-]*$"#, options: .regularExpression) != nil {
+                head.append(w)
+            }
+            return "Bash(\(head.joined(separator: " ")):*)"
+        }
         return tool
+    }
+
+    /// Commands whose prefix would allow too much: "Always allow" saves the exact text.
+    static let exactOnly: Set<String> = [
+        "rm", "rmdir", "mv", "cp", "dd", "chmod", "chown", "kill", "killall", "pkill", "sudo", "su", "curl", "wget", "ssh", "scp",
+        "rsync", "nc", "ncat", "python", "python3", "node", "ruby", "perl", "sh", "bash", "zsh", "eval", "exec", "xargs", "env",
+        "open", "osascript", "security", "launchctl", "defaults", "npm", "npx", "pip", "pip3", "uv", "uvx", "brew", "docker", "kubectl",
+        "gh", "glab", "swift", "make", "crontab",
+    ]
+    static let exactOnlyGit: Set<String> = ["push", "reset", "clean", "rebase", "checkout", "restore", "rm", "config", "filter-branch", "gc", "stash"]
+
+    /// Chains, pipes, substitutions and redirections.
+    public static func isCompound(_ cmd: String) -> Bool {
+        ["&&", "||", ";", "|", "\n", "`", "$(", ">", "<", "&"].contains { cmd.contains($0) }
     }
 }
 

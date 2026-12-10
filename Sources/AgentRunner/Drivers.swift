@@ -105,7 +105,7 @@ public struct ClaudeCodeDriver: HarnessDriver {
                  // "auto"/"bypass" default mode and switch off user hooks (a
                  // PermissionRequest hook could answer for the user). User settings stay
                  // loaded so the user's MCP servers (YouTrack etc.) are available.
-                 "--permission-mode", "default",
+                 "--permission-mode", ctx.profile.approval == .claudeAuto ? "auto" : "default",
                  "--settings", #"{"disableAllHooks":true}"#,
                  "--permission-prompt-tool", permissionTool]
         if !ctx.profile.model.isEmpty { a += ["--model", ctx.profile.model] }
