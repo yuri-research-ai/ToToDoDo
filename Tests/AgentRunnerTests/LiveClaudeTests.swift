@@ -97,3 +97,26 @@ extension LiveClaudeTests {
         #expect(o.error != "агент не подтвердил выполнение", "the agent acknowledged the item itself")
     }
 }
+
+/// `TOTODODO_LIVE=1 scripts/test.sh --filter LiveACP` — real `opencode acp`.
+@MainActor
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["TOTODODO_LIVE"] == "1"), .serialized)
+struct LiveACPTests {
+    @Test func opencodeCreatesTaskOverACP() async throws {
+        let base = LiveClaudeTests()
+        let (runner, store, server, seen) = try base.setUp(answer: .allowOnce)
+        defer { server.stop() }
+        var p = HarnessProfile.opencodeDefault
+        p.timeoutMinutes = 4
+        runner.profiles.save(p)
+        runner.defaultProfileID = p.id
+        runner.enqueue(RunRequest(profileID: p.id, trigger: "manual", title: "live acp", prompt: """
+        Call the totododo MCP tool upsert_task with title exactly "acp-ok". Do nothing else.
+        """))
+        try await base.waitIdle(runner)
+        let rec = try #require(runner.history.first)
+        print("LIVE acp:", rec.status, rec.error ?? "", "\n", rec.logTail, "\nasked:", seen.requests.map(\.tool))
+        #expect(try store.tasks().contains { $0.title == "acp-ok" })
+        #expect(rec.status == .succeeded)
+    }
+}
