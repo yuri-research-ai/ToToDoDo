@@ -1,5 +1,6 @@
 import AppKit
 import Core
+import MCPServer
 import SwiftUI
 
 /// Long-lived objects, created once before any scene.
@@ -10,6 +11,8 @@ final class AppEnvironment {
     let store: TaskStore
     let model: AppModel
     let updates: UpdateController
+    let mcp: MCPServer?
+    let mcpError: String?
 
     private init() {
         Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug
@@ -22,9 +25,24 @@ final class AppEnvironment {
             store = try! TaskStore.inMemory()
         }
         try? store.failInterruptedRuns()
+        try? store.requeueStaleClaims(olderThan: 30 * 60)
         self.store = store
         model = AppModel(store: store)
         updates = UpdateController()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        do {
+            let token = try MCPToken.loadOrCreate(at: AppPaths.tokenURL)
+            let server = MCPServer(store: store, token: token, version: version)
+            let saved = UserDefaults.standard.integer(forKey: "mcpPort")
+            let port = try server.start(port: saved > 0 ? UInt16(saved) : MCPServer.defaultPort)
+            try ServerInfo.write(ServerInfo(port: port, pid: ProcessInfo.processInfo.processIdentifier), to: AppPaths.serverInfoURL)
+            mcp = server
+            mcpError = nil
+        } catch {
+            Log.shared.error(.mcp, "server failed to start", ["error": .string("\(error)")])
+            mcp = nil
+            mcpError = "\(error)"
+        }
     }
 }
 
@@ -42,6 +60,11 @@ struct ToToDoDoApp: App {
         }
         .defaultSize(width: 1100, height: 720)
         .commands { AppCommands(model: model) }
+
+        Window("Подключить AI", id: "connect") {
+            ConnectAIView()
+        }
+        .defaultSize(width: 640, height: 640)
 
         MenuBarExtra {
             MenuBarContent()
@@ -76,6 +99,9 @@ struct AppCommands: Commands {
             .keyboardShortcut("z")
             Button("Повторить") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        CommandGroup(after: .appSettings) {
+            OpenWindowButton(title: "Подключить AI…", id: "connect")
         }
         CommandGroup(after: .newItem) {
             Button("Новая задача") { NotificationCenter.default.post(name: .focusNewTask, object: nil) }
@@ -186,5 +212,18 @@ struct MenuBarContent: View {
             .padding(10)
         }
         .frame(width: 320)
+    }
+}
+
+struct OpenWindowButton: View {
+    let title: String
+    let id: String
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button(title) {
+            openWindow(id: id)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 }

@@ -10,6 +10,10 @@ enum Entry {
             StdioBridgeCommand.run()
             return
         }
+        if args.count > 2, args[1] == "export-prompts" {
+            ExportPromptsCommand.run(args[2])
+            return
+        }
         ToToDoDoApp.main()
     }
 }
