@@ -13,8 +13,8 @@
 set -euo pipefail
 
 # Written by scripts/release-macos.sh; do not edit by hand.
-VERSION="0.3.1"
-SHA256="1102c1b77d17ba54b9ef47f9c28702b9659ed28fc044e086024534cccef5de90"
+VERSION="0.3.2"
+SHA256="9f598478450e607b3013378729744ba67f879e67586713f0ab74a7e2ebc2b1f8"
 
 REPO_RAW="https://raw.githubusercontent.com/yuri-research-ai/ToToDoDo/main"
 BUNDLE_ID="com.yuri-research-ai.totododo"
