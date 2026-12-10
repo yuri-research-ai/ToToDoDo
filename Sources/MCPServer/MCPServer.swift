@@ -233,7 +233,7 @@ public final class MCPServer: @unchecked Sendable {
                                                  "protocol": .string(version), "session": .string(sid)], trace: ctx.traceID)
             let r: JSONValue = [
                 "protocolVersion": .string(version),
-                "capabilities": ["tools": ["listChanged": false], "prompts": ["listChanged": false]],
+                "capabilities": ["tools": ["listChanged": true], "prompts": ["listChanged": true]],
                 "serverInfo": ["name": "totododo", "title": "ToToDoDo", "version": .string(self.version)],
                 "instructions": .string("""
                 ToToDoDo is the user's personal task list. Import work items with upsert_task (idempotent by source + external_id), \

@@ -10,7 +10,33 @@ public enum StdioBridge {
         var session: String?
         var info: ServerInfo?
         var token: String?
+        /// pid of the app this client last saw; a new pid means the tool list may have changed.
+        var pid: Int32?
     }
+
+    private static let outLock = NSLock()
+
+    /// After an app restart (e.g. an update) tell the client to fetch tools and prompts again.
+    static func watchRestarts(_ st: State) {
+        let t = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        t.schedule(deadline: .now() + 5, repeating: 5)
+        t.setEventHandler {
+            guard let info = ServerInfo.read(from: AppPaths.serverInfoURL), alive(info) else { return }
+            outLock.lock()
+            let old = st.pid
+            if old == nil { st.pid = info.pid }
+            outLock.unlock()
+            guard let old, old != info.pid else { return }
+            outLock.lock(); st.pid = info.pid; outLock.unlock()
+            log("app restarted: asking the client to reload tools")
+            write(Data(#"{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"#.utf8))
+            write(Data(#"{"jsonrpc":"2.0","method":"notifications/prompts/list_changed"}"#.utf8))
+        }
+        t.resume()
+        watcher = t
+    }
+
+    nonisolated(unsafe) private static var watcher: DispatchSourceTimer?
 
     public static func run() -> Never {
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -20,6 +46,7 @@ public enum StdioBridge {
         let trace = env["TOTODODO_TRACE"]
         let run = env["TOTODODO_RUN"]
         log("bridge started")
+        watchRestarts(st)
 
         while let line = readLine(strippingNewline: true) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -62,6 +89,8 @@ public enum StdioBridge {
         // One message per line: the HTTP body is compact JSON already, but be safe.
         var s = String(decoding: d, as: UTF8.self)
         s = s.replacingOccurrences(of: "\n", with: "")
+        outLock.lock()
+        defer { outLock.unlock() }
         FileHandle.standardOutput.write(Data((s + "\n").utf8))
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+- MCP bridge: after the app restarts (e.g. an update) it sends tools/list_changed and prompts/list_changed, so connected clients pick up new tool fields such as `kind` without reconnecting.
+
 ## 0.4.6
 
 - Task kinds: BaU and Research. Sidebar "Kind" section (drop tasks there to move them), a Kind switch in the inspector, a Research badge in lists. Existing tasks are BaU.
