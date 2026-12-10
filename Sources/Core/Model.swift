@@ -147,10 +147,12 @@ public struct TaskPatch: Sendable, Equatable {
     public var sortKey: String?
     public var project: String??
     public var tags: [String]?
+    /// When the task was finished (e.g. the resolve time in the source). Only used for done/dropped tasks.
+    public var completedAt: Date?
 
     public init(title: String? = nil, notes: String? = nil, status: TaskStatus? = nil, priority: Int? = nil,
                 priorityLocked: Bool? = nil, today: Bool? = nil, dueAt: Date?? = nil, sortKey: String? = nil,
-                project: String?? = nil, tags: [String]? = nil) {
+                project: String?? = nil, tags: [String]? = nil, completedAt: Date? = nil) {
         self.title = title
         self.notes = notes
         self.status = status
@@ -161,6 +163,7 @@ public struct TaskPatch: Sendable, Equatable {
         self.sortKey = sortKey
         self.project = project
         self.tags = tags
+        self.completedAt = completedAt
     }
 
     public var isEmpty: Bool { self == TaskPatch() }

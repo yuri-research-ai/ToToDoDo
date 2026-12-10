@@ -487,6 +487,10 @@ public final class TaskStore: @unchecked Sendable {
                 t.completedBy = nil
             }
         }
+        if let v = p.completedAt, !t.status.isOpen {
+            guard v <= now() else { throw StoreError.invalid("completed_at is in the future") }
+            t.completedAt = v
+        }
     }
 
     static func normalizeTags(_ tags: [String]) -> [String] {
@@ -513,6 +517,7 @@ public final class TaskStore: @unchecked Sendable {
         if before.dueAt != after.dueAt { parts.append("срок") }
         if before.project != after.project { parts.append("проект: \(after.project ?? "—")") }
         if before.tags != after.tags { parts.append("теги") }
+        if before.completedAt != after.completedAt, before.status == after.status { parts.append("дата закрытия") }
         if before.sortKey != after.sortKey && parts.isEmpty { parts.append("порядок") }
         return parts.joined(separator: ", ")
     }
@@ -535,7 +540,11 @@ public final class TaskStore: @unchecked Sendable {
             if actor == Self.userActor, draft.priority != 2 { t.priorityLocked = true }
             t.sortKey = atTop ? FractionalIndex.before(try firstSortKey(priority: t.priority))
                               : FractionalIndex.after(try lastSortKey(priority: t.priority))
-            if !t.status.isOpen { t.completedAt = t.createdAt; t.completedBy = actor }
+            if !t.status.isOpen {
+                if let c = draft.completedAt, c > t.createdAt { throw StoreError.invalid("completed_at is in the future") }
+                t.completedAt = draft.completedAt ?? t.createdAt
+                t.completedBy = actor
+            }
             try insertRow(t)
             t.links = []
             for l in links {
@@ -648,11 +657,12 @@ public final class TaskStore: @unchecked Sendable {
 
     /// Idempotent create-or-update keyed by `(source, external_id)`. Without a link it always creates.
     public func upsert(link: LinkDraft?, title: String?, notes: String?, priority: Int?, dueAt: Date??, project: String??, tags: [String]?,
-                       status: TaskStatus?, actor: String, trace: String? = nil) throws -> UpsertResult {
+                       status: TaskStatus?, completedAt: Date? = nil, actor: String, trace: String? = nil) throws -> UpsertResult {
         let trace = trace ?? Trace.new()
         return try write("upsert") { () throws -> UpsertResult in
             if let link, let existing = try task(source: link.source, externalID: link.externalID) {
-                let patch = TaskPatch(title: title, notes: notes, status: status, priority: priority, dueAt: dueAt, project: project, tags: tags)
+                let patch = TaskPatch(title: title, notes: notes, status: status, priority: priority, dueAt: dueAt, project: project, tags: tags,
+                                      completedAt: completedAt)
                 let r = try update(id: existing.id, patch, actor: actor, trace: trace)
                 // Refresh what the source said about itself.
                 if var l = r.task.links.first(where: { $0.source == link.source && $0.externalID == link.externalID }) {
@@ -668,8 +678,10 @@ public final class TaskStore: @unchecked Sendable {
             guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw StoreError.invalid("title is required to create a task")
             }
-            let draft = TaskItem(title: title, notes: notes ?? "", status: status ?? (actor == Self.userActor ? .todo : .inbox),
-                                 priority: priority ?? 2, dueAt: dueAt ?? nil, project: project ?? nil, tags: tags ?? [])
+            let initial = status ?? (actor == Self.userActor ? .todo : .inbox)
+            let draft = TaskItem(title: title, notes: notes ?? "", status: initial,
+                                 priority: priority ?? 2, dueAt: dueAt ?? nil, project: project ?? nil, tags: tags ?? [],
+                                 completedAt: initial.isOpen ? nil : completedAt)
             let t = try create(draft, links: link.map { [$0] } ?? [], actor: actor, trace: trace)
             if let link { try touchSource(link.source) }
             return UpsertResult(task: t, created: true, ignored: [])

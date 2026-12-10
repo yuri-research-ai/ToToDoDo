@@ -140,6 +140,12 @@ enum Encode {
 }
 
 enum Args {
+    static func completedAt(_ a: JSONValue) throws -> Date? {
+        guard let s = string(a, "completed_at") else { return nil }
+        guard let d = DateCodec.parse(s) else { throw ToolError("'completed_at' must be YYYY-MM-DD or ISO-8601") }
+        return d
+    }
+
     static func string(_ a: JSONValue, _ k: String) -> String? {
         guard let v = a[k], !v.isNull else { return nil }
         if let s = v.string { return s }
@@ -255,7 +261,7 @@ public enum TaskTools {
                                        externalTitle: Args.string(a, "external_title"), externalStatus: Args.string(a, "external_status")) }
         return try store.upsert(link: link, title: Args.string(a, "title"), notes: Args.string(a, "notes"), priority: try Args.priority(a),
                                 dueAt: try Args.due(a), project: Args.project(a), tags: try Args.strings(a, "tags"),
-                                status: try Args.status(a), actor: ctx.agent, trace: ctx.traceID)
+                                status: try Args.status(a), completedAt: try Args.completedAt(a), actor: ctx.agent, trace: ctx.traceID)
     }
 
     static let upsertFields: [String: JSONValue] = taskFields.merging([
@@ -264,6 +270,7 @@ public enum TaskTools {
         "url": ["type": "string"],
         "external_title": ["type": "string", "description": "Title as shown in the source."],
         "external_status": ["type": "string", "description": "Status as shown in the source."],
+        "completed_at": ["type": "string", "description": "When it was finished in the source (ISO-8601 or YYYY-MM-DD), e.g. the YouTrack resolve time. Only applies with status done/dropped; defaults to now."],
     ]) { $1 }
 
     public static func all(store: TaskStore) -> [MCPTool] {

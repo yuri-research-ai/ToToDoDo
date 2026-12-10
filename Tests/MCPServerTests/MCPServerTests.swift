@@ -61,6 +61,32 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
 }
 
 @Suite struct MCPToolTests {
+    @Test func upsertKeepsSourceCompletionTime() async throws {
+        let store = try TaskStore.inMemory()
+        let s = MCPServer(store: store, token: testToken)
+        // Created already done: completed_at is taken from the source, not "now".
+        let (r1, e1) = try await call(s, "upsert_task", ["source": "youtrack", "external_id": "IS-1", "title": "old",
+                                                         "status": "done", "completed_at": "2026-03-05T10:00:00Z"])
+        #expect(!e1)
+        #expect(r1["task"]?["completed_at"]?.string == "2026-03-05T10:00:00Z")
+        // Closing an existing open task with a source time.
+        _ = try await call(s, "upsert_task", ["source": "youtrack", "external_id": "IS-2", "title": "open"])
+        let (r2, _) = try await call(s, "upsert_task", ["source": "youtrack", "external_id": "IS-2", "status": "done",
+                                                        "completed_at": "2026-04-01"])
+        #expect(r2["task"]?["status"]?.string == "done")
+        #expect(r2["task"]?["completed_at"]?.string != nil)
+        let t2 = try #require(try store.task(source: .youtrack, externalID: "IS-2"))
+        #expect(Calendar.current.dateComponents([.year, .month, .day], from: t2.completedAt!) == DateComponents(year: 2026, month: 4, day: 1))
+        // Ignored for open tasks; rejected when malformed or in the future.
+        _ = try await call(s, "upsert_task", ["source": "youtrack", "external_id": "IS-3", "title": "open", "completed_at": "2026-01-01"])
+        #expect(try store.task(source: .youtrack, externalID: "IS-3")?.completedAt == nil)
+        let (_, e4) = try await call(s, "upsert_task", ["title": "x", "status": "done", "completed_at": "yesterday"])
+        #expect(e4)
+        let (_, e5) = try await call(s, "upsert_task", ["title": "x", "status": "done", "completed_at": "2999-01-01"])
+        #expect(e5)
+        #expect(try store.outbox().isEmpty)
+    }
+
     @Test func upsertListCompleteFlow() async throws {
         let store = try TaskStore.inMemory()
         let s = MCPServer(store: store, token: testToken)
