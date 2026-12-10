@@ -8,6 +8,13 @@ public struct RequestContext: Sendable {
     public var traceID: String
     /// Set when the call comes from an agent run the app started.
     public var runID: String?
+
+    public init(sessionID: String?, agent: String, traceID: String, runID: String?) {
+        self.sessionID = sessionID
+        self.agent = agent
+        self.traceID = traceID
+        self.runID = runID
+    }
 }
 
 public struct ToolError: Error, CustomStringConvertible {
@@ -21,14 +28,18 @@ public struct MCPTool: Sendable {
     public let description: String
     public let inputSchema: JSONValue
     public let readOnly: Bool
+    /// Also return `structuredContent`. Off for tools whose caller expects exactly
+    /// one text block (Claude Code's permission prompt tool).
+    public let structured: Bool
     public let handler: @Sendable (JSONValue, RequestContext) async throws -> JSONValue
 
-    public init(name: String, description: String, inputSchema: JSONValue, readOnly: Bool = false,
+    public init(name: String, description: String, inputSchema: JSONValue, readOnly: Bool = false, structured: Bool = true,
                 handler: @escaping @Sendable (JSONValue, RequestContext) async throws -> JSONValue) {
         self.name = name
         self.description = description
         self.inputSchema = inputSchema
         self.readOnly = readOnly
+        self.structured = structured
         self.handler = handler
     }
 

@@ -286,8 +286,11 @@ public final class MCPServer: @unchecked Sendable {
                                            "run": .of(ctx.runID), "args": .json(argsJSON)], trace: ctx.traceID)
             Log.shared.debug(.mcp, "tool result", ["tool": .string(name), "result": .json(out.encodedString())], trace: ctx.traceID)
             onToolCall?(name, ctx, true)
-            return Self.result(id, ["content": [["type": "text", "text": .string(out.encodedString(pretty: true))]],
-                                    "structuredContent": out, "isError": false])
+            if tool.structured {
+                return Self.result(id, ["content": [["type": "text", "text": .string(out.encodedString(pretty: true))]],
+                                        "structuredContent": out, "isError": false])
+            }
+            return Self.result(id, ["content": [["type": "text", "text": .string(out.encodedString())]], "isError": false])
         } catch {
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             Log.shared.warn(.mcp, "tool failed", ["tool": .string(name), "agent": .string(ctx.agent), "ms": .int(ms), "error": .string("\(error)"),

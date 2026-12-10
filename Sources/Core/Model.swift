@@ -218,6 +218,23 @@ public struct AgentRunRecord: Codable, Equatable, Identifiable, Sendable {
     public var traceID: String?
     public var error: String?
 
+    public init(id: String, profile: String, trigger: String, prompt: String, command: String, status: AgentRunStatus,
+                createdAt: Date, startedAt: Date?, finishedAt: Date?, exitCode: Int?, logTail: String, traceID: String?, error: String?) {
+        self.id = id
+        self.profile = profile
+        self.trigger = trigger
+        self.prompt = prompt
+        self.command = command
+        self.status = status
+        self.createdAt = createdAt
+        self.startedAt = startedAt
+        self.finishedAt = finishedAt
+        self.exitCode = exitCode
+        self.logTail = logTail
+        self.traceID = traceID
+        self.error = error
+    }
+
     public var duration: TimeInterval? {
         guard let s = startedAt else { return nil }
         return (finishedAt ?? Date()).timeIntervalSince(s)

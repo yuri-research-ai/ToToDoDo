@@ -17,7 +17,7 @@ let package = Package(
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .target(name: "MCPServer", dependencies: ["Core"]),
-        .target(name: "AgentRunner", dependencies: ["Core"]),
+        .target(name: "AgentRunner", dependencies: ["Core", "MCPServer"]),
         .executableTarget(
             name: "ToToDoDo",
             dependencies: [
@@ -30,6 +30,6 @@ let package = Package(
         ),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),
         .testTarget(name: "MCPServerTests", dependencies: ["MCPServer", "Core"]),
-        .testTarget(name: "AgentRunnerTests", dependencies: ["AgentRunner", "Core"]),
+        .testTarget(name: "AgentRunnerTests", dependencies: ["AgentRunner", "Core", "MCPServer"]),
     ]
 )
