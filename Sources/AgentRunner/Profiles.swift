@@ -12,8 +12,8 @@ public enum HarnessKind: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .claudeCode: "Claude Code"
-        case .acp: "ACP (opencode и др.)"
-        case .custom: "Произвольная команда"
+        case .acp: "ACP (opencode etc.)"
+        case .custom: "Custom command"
         }
     }
 }

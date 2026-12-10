@@ -37,8 +37,8 @@ public enum DriverError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .notFound(let s): "Не найден исполняемый файл «\(s)». Укажите полный путь в профиле."
-        case .protocolError(let s): "Ошибка протокола: \(s)"
+        case .notFound(let s): "Executable “\(s)” not found. Set the full path in the profile."
+        case .protocolError(let s): "Protocol error: \(s)"
         }
     }
 }
@@ -236,12 +236,12 @@ public struct ACPDriver: HarnessDriver {
             }
             if text.isEmpty, let raw = u["rawOutput"] { text = raw.string ?? raw.encodedString() }
             let title = s.lock.withLock { s.tools[id] } ?? ""
-            ctx.emit(AgentStep(kind: .toolResult, title: status == "failed" ? "Ошибка: \(short(text, 200))" : (text.isEmpty ? title : short(text, 200)),
+            ctx.emit(AgentStep(kind: .toolResult, title: status == "failed" ? "Error: \(short(text, 200))" : (text.isEmpty ? title : short(text, 200)),
                                detail: text, toolUseID: id, isError: status == "failed"))
         case "plan":
             flushText(s, ctx)
             let entries = u["entries"]?.array?.compactMap { $0["content"]?.string } ?? []
-            if !entries.isEmpty { ctx.emit(AgentStep(kind: .info, title: "План: \(entries.count) шагов", detail: entries.joined(separator: "\n"))) }
+            if !entries.isEmpty { ctx.emit(AgentStep(kind: .info, title: "Plan: \(entries.count) steps", detail: entries.joined(separator: "\n"))) }
         default:
             break
         }
@@ -257,7 +257,7 @@ public struct ACPDriver: HarnessDriver {
             for k in kinds { if let o = options.first(where: { $0["kind"]?.string == k }) { return o["optionId"]?.string } }
             return nil
         }
-        ctx.emit(AgentStep(kind: .permission, title: "Запрос разрешения: \(title)", detail: input.encodedString(pretty: true)))
+        ctx.emit(AgentStep(kind: .permission, title: "Permission request: \(title)", detail: input.encodedString(pretty: true)))
         let d = await ctx.broker.request(runID: ctx.runID, tool: title, input: input, trace: ctx.traceID)
         let chosen: String?
         switch d {
@@ -267,7 +267,7 @@ public struct ACPDriver: HarnessDriver {
         }
         let outcome: JSONValue = chosen.map { ["outcome": "selected", "optionId": .string($0)] } ?? ["outcome": "cancelled"]
         send(s, ["jsonrpc": "2.0", "id": id, "result": ["outcome": outcome]], log: ctx.log)
-        ctx.emit(AgentStep(kind: .permission, title: d.allows ? "Разрешено: \(title)" : "Отказано: \(title)", isError: !d.allows))
+        ctx.emit(AgentStep(kind: .permission, title: d.allows ? "Allowed: \(title)" : "Denied: \(title)", isError: !d.allows))
     }
 
     public func run(_ ctx: RunContext) async throws -> DriverOutcome {
@@ -330,7 +330,7 @@ public struct ACPDriver: HarnessDriver {
                 "clientInfo": ["name": "totododo", "version": "1"],
             ], log: ctx.log)
             let agentName = ini["agentInfo"]?["name"]?.string ?? ctx.profile.name
-            ctx.emit(AgentStep(kind: .info, title: "Старт · \(agentName)"))
+            ctx.emit(AgentStep(kind: .info, title: "Start · \(agentName)"))
             let env: JSONValue = .array(ctx.bridgeEnv.sorted { $0.key < $1.key }.map { ["name": .string($0.key), "value": .string($0.value)] })
             let session = try await Self.request(s, "session/new", [
                 "cwd": .string(ctx.workingDirectory.path),
@@ -341,7 +341,7 @@ public struct ACPDriver: HarnessDriver {
             Self.flushText(s, ctx)
             let stop = r["stopReason"]?.string ?? "end_turn"
             result = HarnessResult(success: stop == "end_turn", summary: "stopReason: \(stop)", costUSD: nil, turns: nil, deniedTools: [])
-            ctx.emit(AgentStep(kind: .result, title: stop == "end_turn" ? "Готово" : "Остановлено: \(stop)", isError: stop != "end_turn"))
+            ctx.emit(AgentStep(kind: .result, title: stop == "end_turn" ? "Done" : "Stopped: \(stop)", isError: stop != "end_turn"))
         } catch {
             Self.flushText(s, ctx)
             ctx.emit(AgentStep(kind: .error, title: "\(error)", isError: true))

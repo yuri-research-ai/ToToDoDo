@@ -7,12 +7,12 @@ public enum TaskStatus: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .inbox: "Входящие"
-        case .todo: "К выполнению"
-        case .doing: "В работе"
-        case .waiting: "Ожидание"
-        case .done: "Готово"
-        case .dropped: "Отменено"
+        case .inbox: "Inbox"
+        case .todo: "To Do"
+        case .doing: "In Progress"
+        case .waiting: "Waiting"
+        case .done: "Done"
+        case .dropped: "Dropped"
         }
     }
 }
@@ -27,7 +27,7 @@ public enum LinkSource: String, Codable, CaseIterable, Sendable {
         case .gdoc: "Google Docs"
         case .gsheet: "Google Sheets"
         case .github: "GitHub"
-        case .other: "Ссылка"
+        case .other: "Link"
         }
     }
 
@@ -129,7 +129,7 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
         return calendar.isDate(d, inSameDayAs: now)
     }
 
-    /// Shown in "Сегодня": flagged, due today or overdue.
+    /// Shown in "Today": flagged, due today or overdue.
     public func isInToday(now: Date = Date(), calendar: Calendar = .current) -> Bool {
         isOpen && (today || isDueToday(now: now, calendar: calendar) || isOverdue(now: now, calendar: calendar))
     }

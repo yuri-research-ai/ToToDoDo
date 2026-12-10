@@ -25,45 +25,45 @@ struct CommandPalette: View {
 
     var commands: [PaletteItem] {
         var c: [PaletteItem] = [
-            PaletteItem(id: "new", title: "Новая задача", subtitle: "", icon: "plus", shortcut: "⌘N") {
+            PaletteItem(id: "new", title: "New Task", subtitle: "", icon: "plus", shortcut: "⌘N") {
                 NotificationCenter.default.post(name: .focusNewTask, object: nil)
             },
-            PaletteItem(id: "quick", title: "Быстрый ввод", subtitle: "", icon: "bolt", shortcut: HotKeyCombo.saved.display) {
+            PaletteItem(id: "quick", title: "Quick entry", subtitle: "", icon: "bolt", shortcut: HotKeyCombo.saved.display) {
                 QuickEntryController.shared.show()
             },
-            PaletteItem(id: "material", title: "Новый материал (транскрипт, заметки)", subtitle: "", icon: "doc.on.clipboard", shortcut: "") {
+            PaletteItem(id: "material", title: "New material (transcript, notes)", subtitle: "", icon: "doc.on.clipboard", shortcut: "") {
                 model.sidebar = .materials
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NotificationCenter.default.post(name: .newMaterial, object: nil) }
             },
-            PaletteItem(id: "sync", title: "Синхронизировать все источники", subtitle: "агент", icon: "arrow.triangle.2.circlepath", shortcut: "") {
+            PaletteItem(id: "sync", title: "Sync all sources", subtitle: "agent", icon: "arrow.triangle.2.circlepath", shortcut: "") {
                 runner.sync()
             },
-            PaletteItem(id: "outbox", title: "Закрыть в источниках сейчас", subtitle: "агент", icon: "paperplane", shortcut: "") {
+            PaletteItem(id: "outbox", title: "Close in sources now", subtitle: "agent", icon: "paperplane", shortcut: "") {
                 try? runner.store.releaseDeferredOutbox()
                 runner.enqueueOutboxRun()
             },
-            PaletteItem(id: "triage", title: "Разобрать день", subtitle: "агент: daily-triage", icon: "sun.max", shortcut: "") {
+            PaletteItem(id: "triage", title: "Plan the day", subtitle: "agent: daily-triage", icon: "sun.max", shortcut: "") {
                 if let p = runner.profile {
                     runner.enqueue(RunRequest(profileID: p.id, trigger: "manual", title: "Daily triage", prompt: AgentPrompts.dailyTriage.text))
                 }
             },
-            PaletteItem(id: "agent", title: "Окно агента", subtitle: "", icon: "sparkles", shortcut: "") { openWindow(id: "agent") },
-            PaletteItem(id: "connect", title: "Подключить AI", subtitle: "", icon: "link", shortcut: "") { openWindow(id: "connect") },
-            PaletteItem(id: "list", title: "Вид: список", subtitle: "", icon: "list.bullet", shortcut: "⌥⌘1") { model.mode = .list },
-            PaletteItem(id: "board", title: "Вид: доска", subtitle: "", icon: "rectangle.split.3x1", shortcut: "⌥⌘2") { model.mode = .board },
-            PaletteItem(id: "undo", title: "Отменить последнее действие", subtitle: "", icon: "arrow.uturn.backward", shortcut: "⌘Z") { model.undo() },
+            PaletteItem(id: "agent", title: "Agent window", subtitle: "", icon: "sparkles", shortcut: "") { openWindow(id: "agent") },
+            PaletteItem(id: "connect", title: "Connect AI", subtitle: "", icon: "link", shortcut: "") { openWindow(id: "connect") },
+            PaletteItem(id: "list", title: "View: List", subtitle: "", icon: "list.bullet", shortcut: "⌥⌘1") { model.mode = .list },
+            PaletteItem(id: "board", title: "View: Board", subtitle: "", icon: "rectangle.split.3x1", shortcut: "⌥⌘2") { model.mode = .board },
+            PaletteItem(id: "undo", title: "Undo last action", subtitle: "", icon: "arrow.uturn.backward", shortcut: "⌘Z") { model.undo() },
         ]
         let places: [SidebarItem] = [.inbox, .today, .upcoming, .waiting, .all, .done] + model.sources.map(SidebarItem.source) + model.projects.map(SidebarItem.project)
         for p in places {
-            c.append(PaletteItem(id: "go-\(p.title)", title: "Перейти: \(p.title)", subtitle: "\(model.count(p))", icon: p.icon, shortcut: "") {
+            c.append(PaletteItem(id: "go-\(p.title)", title: "Go to: \(p.title)", subtitle: "\(model.count(p))", icon: p.icon, shortcut: "") {
                 model.sidebar = p
             })
         }
         if !model.selection.isEmpty {
             c.insert(contentsOf: [
-                PaletteItem(id: "done", title: "Готово / вернуть выбранные", subtitle: "", icon: "checkmark.circle", shortcut: "X") { model.toggleDoneSelected() },
-                PaletteItem(id: "today", title: "Сегодня вкл/выкл", subtitle: "", icon: "star", shortcut: "T") { model.toggleTodaySelected() },
-                PaletteItem(id: "assign", title: "Поручить агенту", subtitle: "", icon: "sparkles", shortcut: "") {
+                PaletteItem(id: "done", title: "Done / reopen selected", subtitle: "", icon: "checkmark.circle", shortcut: "X") { model.toggleDoneSelected() },
+                PaletteItem(id: "today", title: "Toggle Today", subtitle: "", icon: "star", shortcut: "T") { model.toggleTodaySelected() },
+                PaletteItem(id: "assign", title: "Delegate to Agent", subtitle: "", icon: "sparkles", shortcut: "") {
                     for id in model.selection { if let t = model.task(id) { runner.assign(t) } }
                 },
             ], at: 0)
@@ -81,7 +81,7 @@ struct CommandPalette: View {
         .sorted { ($0.isOpen ? 0 : 1, $0.priority) < ($1.isOpen ? 0 : 1, $1.priority) }
         .prefix(30)
         .map { t in
-            PaletteItem(id: "task-\(t.id)", title: t.title, subtitle: t.isOpen ? t.status.title : "готово", icon: t.isOpen ? "circle" : "checkmark.circle",
+            PaletteItem(id: "task-\(t.id)", title: t.title, subtitle: t.isOpen ? t.status.title : "done", icon: t.isOpen ? "circle" : "checkmark.circle",
                         shortcut: "P\(t.priority)") {
                 model.sidebar = t.isOpen ? (t.status == .inbox ? .inbox : .all) : .done
                 model.selection = [t.id]
@@ -96,7 +96,7 @@ struct CommandPalette: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Команда или задача", text: $query)
+                TextField("Command or task", text: $query)
                     .textFieldStyle(.plain)
                     .sFont(.title3)
                     .focused($focused)

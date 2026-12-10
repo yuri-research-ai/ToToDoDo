@@ -61,7 +61,7 @@ struct QuickLookView: View {
             }
             HStack(spacing: 8) {
                 Text(task.status.title)
-                if let d = task.dueAt { Text("срок \(DueFormat.short(d))") }
+                if let d = task.dueAt { Text("due \(DueFormat.short(d))") }
                 if let p = task.project { Text(p) }
             }
             .sFont(.callout).foregroundStyle(.secondary)
@@ -143,7 +143,7 @@ extension AppModel {
     static func titleFor(link: LinkDraft) -> String {
         switch link.source {
         case .youtrack, .github: return "\(link.source.title) \(link.externalID)"
-        case .slack: return "Сообщение в Slack"
+        case .slack: return "Slack message"
         case .gdoc: return "Google Doc"
         case .gsheet: return "Google Sheet"
         case .other: return URL(string: link.url ?? "")?.host ?? link.externalID

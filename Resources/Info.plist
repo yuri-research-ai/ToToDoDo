@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>ru</string>
+	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>ToToDoDo</string>
 	<key>CFBundleIconFile</key>
@@ -48,7 +48,7 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Создать задачу в ToToDoDo</string>
+				<string>Create Task in ToToDoDo</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>createTask</string>

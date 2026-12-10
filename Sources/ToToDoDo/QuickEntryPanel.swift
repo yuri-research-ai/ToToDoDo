@@ -80,7 +80,7 @@ struct QuickEntryView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle.fill").sFont(.title2).foregroundStyle(Color.accentColor)
-                TextField("Новая задача — !1 #тег @завтра, ссылка", text: $text)
+                TextField("New task — !1 #tag @tomorrow, link", text: $text)
                     .textFieldStyle(.plain)
                     .sFont(size: 22)
                     .focused($focused)
@@ -92,12 +92,12 @@ struct QuickEntryView: View {
                 } else if !text.isEmpty {
                     let e = preview
                     if let p = e.priority { Text("P\(p)").foregroundStyle(PriorityStyle.color(p)) }
-                    if e.today { Label("Сегодня", systemImage: "star.fill").foregroundStyle(.yellow) }
+                    if e.today { Label("Today", systemImage: "star.fill").foregroundStyle(.yellow) }
                     if let d = e.dueAt { Label(DueFormat.short(d), systemImage: "calendar") }
                     ForEach(e.tags, id: \.self) { Text("#\($0)") }
                     ForEach(e.links, id: \.externalID) { l in Label(l.externalID, systemImage: "link") }
                 } else {
-                    Text("↩ добавить во «Входящие» · ⌘↩ добавить и открыть · esc закрыть")
+                    Text("↩ add to Inbox · ⌘↩ add and open · esc close")
                 }
                 Spacer()
             }
@@ -146,7 +146,7 @@ struct QuickEntryView: View {
 
     func submit() {
         if let t = create() {
-            flash = "Добавлено: \(t.title)"
+            flash = "Added: \(t.title)"
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { close() }
         }
     }

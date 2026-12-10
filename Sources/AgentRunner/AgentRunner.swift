@@ -155,7 +155,7 @@ public final class AgentRunner: ObservableObject {
     public func enqueueOutboxRun(trigger: String = "manual") {
         guard let p = profile else { return }
         if queue.contains(where: { $0.trigger == "outbox" }) { return }
-        enqueue(RunRequest(profileID: p.id, trigger: "outbox", title: "Закрыть в источниках", prompt: AgentPrompts.processOutbox.text))
+        enqueue(RunRequest(profileID: p.id, trigger: "outbox", title: "Close in sources", prompt: AgentPrompts.processOutbox.text))
     }
 
     /// "Синхронизировать": all sources, or one.
@@ -187,14 +187,14 @@ public final class AgentRunner: ObservableObject {
         guard let p = profile else { return }
         if queue.contains(where: { $0.materialID == m.id }) || active?.materialID == m.id { return }
         try? store.setMaterialStatus(id: m.id, .processing)
-        enqueue(RunRequest(profileID: p.id, trigger: "material", title: "Минуты: \(m.title)",
+        enqueue(RunRequest(profileID: p.id, trigger: "material", title: "Minutes: \(m.title)",
                            prompt: AgentPrompts.processMaterial.text + "\n\nMaterial id: `\(m.id)`\n", materialID: m.id))
     }
 
     /// "Поручить агенту": the task's text and links become the assignment.
     public func assign(_ task: TaskItem) {
         guard let p = profile else { return }
-        enqueue(RunRequest(profileID: p.id, trigger: "assign", title: "Задача: \(task.title)", prompt: Self.assignmentPrompt(task), taskIDs: [task.id]))
+        enqueue(RunRequest(profileID: p.id, trigger: "assign", title: "Task: \(task.title)", prompt: Self.assignmentPrompt(task), taskIDs: [task.id]))
     }
 
     public static func assignmentPrompt(_ t: TaskItem) -> String {
@@ -345,17 +345,17 @@ public final class AgentRunner: ObservableObject {
         if failure == nil, status == .failed {
             failure = outcome?.result?.summary.nilIfBlank ?? "exit code \(outcome?.exitCode ?? -1)"
         }
-        if status == .timedOut { failure = "Превышено время (\(profile.timeoutMinutes) мин)" }
+        if status == .timedOut { failure = "Timed out (\(profile.timeoutMinutes) min)" }
 
         // Outbox rows this run claimed but never acknowledged.
         if r.trigger == "outbox" || r.trigger == "manual" {
             for o in (try? store.outbox(states: [.claimed])) ?? [] where o.claimedBy == profile.name {
-                _ = try? store.ackOutbox(id: o.id, success: false, error: "агент не подтвердил выполнение", by: profile.name, trace: r.traceID)
+                _ = try? store.ackOutbox(id: o.id, success: false, error: "the agent did not acknowledge it", by: profile.name, trace: r.traceID)
             }
         }
 
         if let mid = r.materialID, (try? store.material(id: mid))?.status == .processing {
-            let why = status == .succeeded ? "агент не сохранил минуты" : (failure ?? status.rawValue)
+            let why = status == .succeeded ? "the agent did not save minutes" : (failure ?? status.rawValue)
             try? store.setMaterialStatus(id: mid, .failed, error: why)
         }
 

@@ -6,15 +6,15 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralSettings()
-                .tabItem { Label("Основные", systemImage: "gearshape") }
+                .tabItem { Label("General", systemImage: "gearshape") }
             AgentSettings()
-                .tabItem { Label("Агент", systemImage: "sparkles") }
+                .tabItem { Label("Agent", systemImage: "sparkles") }
             ConnectAIView()
-                .tabItem { Label("Подключить AI", systemImage: "link") }
+                .tabItem { Label("Connect AI", systemImage: "link") }
             UpdatesSettings()
-                .tabItem { Label("Обновления", systemImage: "arrow.triangle.2.circlepath") }
+                .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
             DiagnosticsSettings()
-                .tabItem { Label("Диагностика", systemImage: "stethoscope") }
+                .tabItem { Label("Diagnostics", systemImage: "stethoscope") }
         }
         .frame(width: 620, height: 560)
         .padding()
@@ -26,30 +26,30 @@ struct UpdatesSettings: View {
 
     var body: some View {
         Form {
-            LabeledContent("Текущая версия", value: updates.currentVersion)
+            LabeledContent("Current version", value: updates.currentVersion)
             if updates.isAvailable {
-                Toggle("Обновлять автоматически", isOn: Binding(
+                Toggle("Update automatically", isOn: Binding(
                     get: { updates.automaticallyUpdates },
                     set: { updates.automaticallyUpdates = $0 }
                 ))
                 HStack {
-                    Button("Проверить сейчас") { updates.checkNow() }
+                    Button("Check Now") { updates.checkNow() }
                     if let d = updates.lastCheck {
-                        Text("Проверено \(d.formatted(.relative(presentation: .named)))")
+                        Text("Checked \(d.formatted(.relative(presentation: .named)))")
                             .foregroundStyle(.secondary)
                     }
                 }
                 if let v = updates.readyVersion {
                     HStack {
-                        Text("Готово обновление \(v)")
-                        Button("Перезапустить") { updates.restartToUpdate() }
+                        Text("Update \(v) is ready")
+                        Button("Restart") { updates.restartToUpdate() }
                     }
                 }
                 if let e = updates.lastError {
                     Text(e).foregroundStyle(.secondary).sFont(.caption)
                 }
             } else {
-                Text("Обновления работают только в собранном приложении.")
+                Text("Updates work only in the packaged app.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -62,7 +62,7 @@ struct DiagnosticsSettings: View {
 
     var body: some View {
         Form {
-            Picker("Уровень логов", selection: $logLevel) {
+            Picker("Log level", selection: $logLevel) {
                 Text("debug").tag("debug")
                 Text("info").tag("info")
             }
@@ -71,11 +71,11 @@ struct DiagnosticsSettings: View {
                 Log.shared.info(.lifecycle, "log level changed", ["level": .string(new)])
             }
             HStack {
-                Button("Открыть папку логов") {
+                Button("Open Logs Folder") {
                     try? FileManager.default.createDirectory(at: Log.shared.directory, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(Log.shared.directory)
                 }
-                Button("Скопировать диагностику") {
+                Button("Copy Diagnostics") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Diagnostics.report(), forType: .string)
                 }
@@ -121,36 +121,36 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Section("Быстрый ввод") {
-                LabeledContent("Сочетание клавиш") {
+            Section("Quick entry") {
+                LabeledContent("Shortcut") {
                     HStack {
-                        Text(recording ? "Нажмите сочетание…" : combo.display)
+                        Text(recording ? "Press a shortcut…" : combo.display)
                             .sFont(.body, design: .monospaced)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
-                        Button(recording ? "Отмена" : "Изменить") { recording ? stopRecording() : startRecording() }
-                        Button("По умолчанию") { apply(.default) }.disabled(combo == .default)
+                        Button(recording ? "Cancel" : "Change") { recording ? stopRecording() : startRecording() }
+                        Button("Default") { apply(.default) }.disabled(combo == .default)
                     }
                 }
-                Text("Открывает панель поверх любого приложения: текст и токены !1, #тег, @сегодня, @завтра, ссылки.")
+                Text("Opens a panel over any app: text plus tokens !1, #tag, @today, @tomorrow, links.")
                     .sFont(.caption).foregroundStyle(.secondary)
             }
-            Section("Уведомления") {
-                Toggle("Напоминать о сроках", isOn: $reminders)
-                Toggle("Утренний дайджест", isOn: $digest)
-                Stepper("Время: \(hour):00", value: $hour, in: 5...12)
+            Section("Notifications") {
+                Toggle("Remind about due dates", isOn: $reminders)
+                Toggle("Morning digest", isOn: $digest)
+                Stepper("Time: \(hour):00", value: $hour, in: 5...12)
             }
             .onChange(of: reminders) { _, _ in resched() }
             .onChange(of: digest) { _, _ in resched() }
             .onChange(of: hour) { _, _ in resched() }
-            Section("Система") {
-                Toggle("Запускать при входе в систему", isOn: Binding(get: { loginItem }, set: { on in
+            Section("System") {
+                Toggle("Launch at login", isOn: Binding(get: { loginItem }, set: { on in
                     loginError = LoginItem.set(on)
                     loginItem = LoginItem.isEnabled
                 }))
                 if let e = loginError { Text(e).sFont(.caption).foregroundStyle(.red) }
-                Toggle("Убирать иконку из Dock, когда окно закрыто", isOn: $hideDock)
-                Text("Приложение продолжает работать в менюбаре: MCP-сервер, агент и напоминания.")
+                Toggle("Hide the Dock icon when the window is closed", isOn: $hideDock)
+                Text("The app keeps running in the menu bar: MCP server, agent and reminders.")
                     .sFont(.caption).foregroundStyle(.secondary)
             }
         }

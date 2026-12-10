@@ -517,16 +517,16 @@ public final class TaskStore: @unchecked Sendable {
 
     private static func describe(_ p: TaskPatch, before: TaskItem, after: TaskItem) -> String {
         var parts: [String] = []
-        if before.title != after.title { parts.append("название") }
-        if before.notes != after.notes { parts.append("заметки") }
-        if before.status != after.status { parts.append("статус: \(after.status.title)") }
-        if before.priority != after.priority { parts.append("приоритет: P\(after.priority)") }
-        if before.today != after.today { parts.append(after.today ? "в «Сегодня»" : "из «Сегодня»") }
-        if before.dueAt != after.dueAt { parts.append("срок") }
-        if before.project != after.project { parts.append("проект: \(after.project ?? "—")") }
-        if before.tags != after.tags { parts.append("теги") }
-        if before.completedAt != after.completedAt, before.status == after.status { parts.append("дата закрытия") }
-        if before.sortKey != after.sortKey && parts.isEmpty { parts.append("порядок") }
+        if before.title != after.title { parts.append("title") }
+        if before.notes != after.notes { parts.append("notes") }
+        if before.status != after.status { parts.append("status: \(after.status.title)") }
+        if before.priority != after.priority { parts.append("priority: P\(after.priority)") }
+        if before.today != after.today { parts.append(after.today ? "added to Today" : "removed from Today") }
+        if before.dueAt != after.dueAt { parts.append("due date") }
+        if before.project != after.project { parts.append("project: \(after.project ?? "—")") }
+        if before.tags != after.tags { parts.append("tags") }
+        if before.completedAt != after.completedAt, before.status == after.status { parts.append("completion date") }
+        if before.sortKey != after.sortKey && parts.isEmpty { parts.append("order") }
         return parts.joined(separator: ", ")
     }
 
@@ -564,7 +564,7 @@ public final class TaskStore: @unchecked Sendable {
                 try insertLink(link)
                 t.links.append(link)
             }
-            try record("create", task: t.id, actor: actor, before: nil, after: t, summary: "создана", trace: trace)
+            try record("create", task: t.id, actor: actor, before: nil, after: t, summary: "created", trace: trace)
             return t
         }
         Log.shared.info(.db, "task created", ["id": .string(t.id), "actor": .string(actor), "links": .int(links.count)], trace: trace)
@@ -640,7 +640,7 @@ public final class TaskStore: @unchecked Sendable {
                                         lastSeenAt: actor == Self.userActor ? nil : now()))
             }
             let after = try load(taskID)
-            try record("link", task: taskID, actor: actor, before: before, after: after, summary: "ссылка \(l.source.title) \(l.externalID)", trace: trace)
+            try record("link", task: taskID, actor: actor, before: before, after: after, summary: "link \(l.source.title) \(l.externalID)", trace: trace)
             return after
         }
     }
@@ -658,7 +658,7 @@ public final class TaskStore: @unchecked Sendable {
             try db.run("DELETE FROM outbox WHERE link_id = ? AND state = 'pending'", link.id)
             try db.run("DELETE FROM task_links WHERE id = ?", link.id)
             let after = try load(taskID)
-            try record("unlink", task: taskID, actor: actor, before: before, after: after, summary: "убрана ссылка \(link.source.title) \(link.externalID)", trace: trace)
+            try record("unlink", task: taskID, actor: actor, before: before, after: after, summary: "link removed \(link.source.title) \(link.externalID)", trace: trace)
             return after
         }
     }
@@ -724,7 +724,7 @@ public final class TaskStore: @unchecked Sendable {
                     try db.run("DELETE FROM outbox WHERE link_id = ? AND action = 'close' AND state = 'pending'", l.id)
                     let after = try load(l.taskID)
                     try record("source_closed", task: l.taskID, actor: actor, before: before, after: after,
-                               summary: "закрыто в \(source.title): \(l.externalID)", trace: trace)
+                               summary: "closed in \(source.title): \(l.externalID)", trace: trace)
                     affected.append(l.taskID)
                 }
             }
@@ -799,8 +799,8 @@ public final class TaskStore: @unchecked Sendable {
                 }
                 let before = try load(o.taskID)
                 try record(success ? "outbox_done" : "outbox_failed", task: o.taskID, actor: agent, before: before, after: before,
-                           summary: success ? "\(o.action == .close ? "закрыто" : o.action == .reopen ? "переоткрыто" : "комментарий") в \(l.source.title)"
-                                            : "ошибка в \(l.source.title): \(error ?? "")",
+                           summary: success ? "\(o.action == .close ? "closed" : o.action == .reopen ? "reopened" : "comment") in \(l.source.title)"
+                                            : "failed in \(l.source.title): \(error ?? "")",
                            trace: trace ?? o.traceID)
             }
             Log.shared.log(success ? .info : .warn, .outbox, success ? "done" : "failed",
@@ -857,7 +857,7 @@ public final class TaskStore: @unchecked Sendable {
             }
             // Drop source actions from this trace that nobody has picked up yet.
             try db.run("DELETE FROM outbox WHERE trace_id = ? AND state = 'pending'", trace)
-            try db.run("INSERT INTO events (task_id, actor, kind, summary, trace_id, created_at) VALUES (NULL, ?, 'undo', 'отмена', ?, ?)",
+            try db.run("INSERT INTO events (task_id, actor, kind, summary, trace_id, created_at) VALUES (NULL, ?, 'undo', 'undo', ?, ?)",
                        actor, Trace.new(), now())
             return trace
         }

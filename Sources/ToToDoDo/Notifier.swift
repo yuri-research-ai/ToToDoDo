@@ -38,16 +38,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         c.delegate = self
         c.setNotificationCategories([
             UNNotificationCategory(identifier: Category.permission.rawValue, actions: [
-                UNNotificationAction(identifier: Action.allowOnce.rawValue, title: "Разрешить раз"),
-                UNNotificationAction(identifier: Action.allowAlways.rawValue, title: "Всегда разрешать"),
-                UNNotificationAction(identifier: Action.deny.rawValue, title: "Запретить", options: [.destructive]),
+                UNNotificationAction(identifier: Action.allowOnce.rawValue, title: "Allow Once"),
+                UNNotificationAction(identifier: Action.allowAlways.rawValue, title: "Always Allow"),
+                UNNotificationAction(identifier: Action.deny.rawValue, title: "Deny", options: [.destructive]),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.due.rawValue, actions: [
-                UNNotificationAction(identifier: Action.done.rawValue, title: "Готово"),
-                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Отложить на завтра"),
+                UNNotificationAction(identifier: Action.done.rawValue, title: "Done"),
+                UNNotificationAction(identifier: Action.snooze.rawValue, title: "Snooze to tomorrow"),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.agentFailed.rawValue, actions: [
-                UNNotificationAction(identifier: Action.open.rawValue, title: "Открыть", options: [.foreground]),
+                UNNotificationAction(identifier: Action.open.rawValue, title: "Open", options: [.foreground]),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.info.rawValue, actions: [], intentIdentifiers: []),
         ])

@@ -12,15 +12,15 @@ struct MaterialsView: View {
         HSplitView {
             VStack(spacing: 0) {
                 HStack {
-                    Button { showNew = true } label: { Label("Вставить текст", systemImage: "doc.on.clipboard") }
-                        .help("Новый материал: транскрипт, заметки, переписка")
+                    Button { showNew = true } label: { Label("Paste Text", systemImage: "doc.on.clipboard") }
+                        .help("New material: transcript, notes, a thread")
                     Spacer()
                 }
                 .padding(10)
                 Divider()
                 if model.materials.isEmpty {
-                    ContentUnavailableView("Материалов нет", systemImage: "doc.text",
-                                           description: Text("Вставьте транскрипт встречи или заметки — агент сделает минуты и предложит задачи."))
+                    ContentUnavailableView("No materials", systemImage: "doc.text",
+                                           description: Text("Paste a meeting transcript or notes — the agent writes minutes and proposes tasks."))
                         .frame(maxHeight: .infinity)
                 } else {
                     List(selection: $model.selectedMaterial) {
@@ -37,7 +37,7 @@ struct MaterialsView: View {
                 if let m = model.material(model.selectedMaterial) {
                     MaterialDetail(material: m).id(m.id)
                 } else {
-                    ContentUnavailableView("Выберите материал", systemImage: "doc.text")
+                    ContentUnavailableView("Select a material", systemImage: "doc.text")
                 }
             }
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
@@ -81,7 +81,7 @@ struct MaterialRow: View {
             HStack(spacing: 6) {
                 MaterialStatusBadge(status: material.status)
                 let open = material.items.filter { $0.taskID == nil && !$0.dismissed }.count
-                if open > 0 { Text("пунктов: \(open)").foregroundStyle(.secondary) }
+                if open > 0 { Text("items: \(open)").foregroundStyle(.secondary) }
                 Spacer()
                 Text(material.createdAt.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.tertiary)
             }
@@ -113,27 +113,27 @@ struct NewMaterialSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Новый материал").sFont(.title3, weight: .semibold)
-            TextField("Название (необязательно)", text: $title)
+            Text("New Material").sFont(.title3, weight: .semibold)
+            TextField("Title (optional)", text: $title)
             TextEditor(text: $text)
                 .sFont(.body)
                 .frame(minHeight: 260)
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
-                        Text("Вставьте текст: транскрипт встречи, заметки, переписку…")
+                        Text("Paste text: a meeting transcript, notes, a thread…")
                             .foregroundStyle(.tertiary).padding(6).allowsHitTesting(false)
                     }
                 }
                 .border(Color.secondary.opacity(0.2))
-            TextField("Подсказка агенту", text: $hint, prompt: Text("Например: я — Юра; это синк по релизу; важны сроки"), axis: .vertical)
+            TextField("Hint for the agent", text: $hint, prompt: Text("E.g.: I'm Yuri; this is the release sync; deadlines matter"), axis: .vertical)
             HStack {
-                Button("Из буфера обмена") {
+                Button("From Clipboard") {
                     if let s = NSPasteboard.general.string(forType: .string) { text = s }
                 }
-                Text("\(text.count) символов").sFont(.caption).foregroundStyle(.secondary)
+                Text("\(text.count) characters").sFont(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Отмена") { dismiss() }
-                Button("Сохранить") {
+                Button("Cancel") { dismiss() }
+                Button("Save") {
                     if model.addMaterial(title: title, body: text, hint: hint) != nil { dismiss() }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -166,34 +166,34 @@ struct MaterialDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("Название", text: $title)
+                TextField("Title", text: $title)
                     .textFieldStyle(.plain)
                     .sFont(.title2, weight: .semibold)
                     .onSubmit { model.renameMaterial(material.id, title) }
                 HStack(spacing: 10) {
                     MaterialStatusBadge(status: material.status)
-                    if let p = material.processedAt { Text("обработан \(p.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(.secondary) }
+                    if let p = material.processedAt { Text("processed \(p.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(.secondary) }
                     if let e = material.error, material.status == .failed { Text(e).foregroundStyle(.red) }
                     Spacer()
                     if let run = material.runID {
-                        Button("Запуск агента") { OpenWindow.open("agent") }.buttonStyle(.link).help(run)
+                        Button("Agent run") { OpenWindow.open("agent") }.buttonStyle(.link).help(run)
                     }
                 }
                 .sFont(.callout)
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("Подсказка агенту", text: $hint, prompt: Text("кто вы, что за встреча, на чём сфокусироваться"), axis: .vertical)
+                        TextField("Hint for the agent", text: $hint, prompt: Text("who you are, what the meeting was, what to focus on"), axis: .vertical)
                         HStack {
                             Button {
                                 model.processMaterial(material, hint: hint)
                             } label: {
-                                Label(material.status == .new ? "Обработать" : "Обработать заново", systemImage: "sparkles")
+                                Label(material.status == .new ? "Process" : "Process Again", systemImage: "sparkles")
                             }
                             .disabled(material.status == .processing)
                             if material.status == .processing { ProgressView().controlSize(.small) }
                             Spacer()
-                            Text("Агент сделает минуты и предложит пункты; задачи создаёте вы.").sFont(.caption).foregroundStyle(.secondary)
+                            Text("The agent writes minutes and proposes items; you decide which become tasks.").sFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,9 +201,9 @@ struct MaterialDetail: View {
 
                 if !material.minutes.isEmpty {
                     HStack {
-                        Text("Минуты").sFont(.headline)
+                        Text("Minutes").sFont(.headline)
                         Spacer()
-                        Button(copied ? "Скопировано" : "Скопировать") {
+                        Button(copied ? "Copied" : "Copy") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(material.minutes, forType: .string)
                             copied = true
@@ -217,13 +217,13 @@ struct MaterialDetail: View {
 
                 if !material.items.isEmpty {
                     HStack {
-                        Text("Пункты").sFont(.headline)
+                        Text("Items").sFont(.headline)
                         Spacer()
                         if !openItems.isEmpty {
-                            Button(picked.isEmpty ? "Выбрать мои" : "Снять выбор") {
+                            Button(picked.isEmpty ? "Select Mine" : "Deselect") {
                                 picked = picked.isEmpty ? Set(openItems.filter(\.mine).map(\.id)) : []
                             }
-                            Button("Создать задачи (\(picked.count))") {
+                            Button("Create tasks (\(picked.count))") {
                                 model.createTasks(fromItems: Array(picked))
                                 picked = []
                             }
@@ -234,7 +234,7 @@ struct MaterialDetail: View {
                     ForEach(material.items) { item in itemRow(item) }
                 }
 
-                DisclosureGroup("Исходный текст (\(material.body.count) символов)", isExpanded: $showSource) {
+                DisclosureGroup("Source text (\(material.body.count) characters)", isExpanded: $showSource) {
                     Text(material.body)
                         .sFont(.callout)
                         .textSelection(.enabled)
@@ -244,7 +244,7 @@ struct MaterialDetail: View {
 
                 HStack {
                     Spacer()
-                    Button("Удалить материал", role: .destructive) { confirmDelete = true }
+                    Button("Delete Material", role: .destructive) { confirmDelete = true }
                 }
             }
             .padding(18)
@@ -254,10 +254,10 @@ struct MaterialDetail: View {
             hint = material.hint
         }
         .onChange(of: material.title) { _, t in title = t }
-        .confirmationDialog("Удалить «\(material.title)»?", isPresented: $confirmDelete) {
-            Button("Удалить", role: .destructive) { model.deleteMaterial(material.id) }
+        .confirmationDialog("Delete “\(material.title)”?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { model.deleteMaterial(material.id) }
         } message: {
-            Text("Минуты и исходный текст удалятся. Созданные задачи останутся.")
+            Text("Minutes and the source text are deleted. Tasks created from it stay.")
         }
     }
 
@@ -265,7 +265,7 @@ struct MaterialDetail: View {
         let hasTask = taskExists(item)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             if hasTask {
-                Image(systemName: "checkmark.square.fill").foregroundStyle(.green).help("Задача создана")
+                Image(systemName: "checkmark.square.fill").foregroundStyle(.green).help("Task created")
             } else {
                 Toggle("", isOn: Binding(get: { picked.contains(item.id) }, set: { on in
                     if on { picked.insert(item.id) } else { picked.remove(item.id) }
@@ -277,11 +277,11 @@ struct MaterialDetail: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.text).strikethrough(item.dismissed).foregroundStyle(item.dismissed ? .secondary : .primary)
                 HStack(spacing: 8) {
-                    if item.mine { Label("моё", systemImage: "person.fill").foregroundStyle(Color.accentColor) }
+                    if item.mine { Label("mine", systemImage: "person.fill").foregroundStyle(Color.accentColor) }
                     if let o = item.owner, !item.mine { Label(o, systemImage: "person") }
                     if let d = item.dueAt { Label(DueFormat.short(d), systemImage: "calendar") }
                     if hasTask, let tid = item.taskID {
-                        Button("открыть задачу") {
+                        Button("open task") {
                             model.sidebar = .all
                             model.selection = [tid]
                             model.showInspector = true
@@ -294,7 +294,7 @@ struct MaterialDetail: View {
             }
             Spacer()
             if !hasTask {
-                Button(item.dismissed ? "Вернуть" : "Не нужно") { model.dismissItem(item.id, !item.dismissed); picked.remove(item.id) }
+                Button(item.dismissed ? "Reopen" : "Not needed") { model.dismissItem(item.id, !item.dismissed); picked.remove(item.id) }
                     .buttonStyle(.borderless).sFont(.caption)
             }
         }

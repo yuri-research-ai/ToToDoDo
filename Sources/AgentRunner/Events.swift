@@ -57,7 +57,7 @@ public struct ClaudeStreamParser: Sendable {
                     return "\(n): \(s["status"]?.string ?? "?")"
                 } ?? []
                 let model = m["model"]?.string ?? ""
-                return ([AgentStep(kind: .info, title: "Старт" + (model.isEmpty ? "" : " · \(model)"),
+                return ([AgentStep(kind: .info, title: "Start" + (model.isEmpty ? "" : " · \(model)"),
                                    detail: servers.isEmpty ? "" : "MCP: " + servers.joined(separator: ", "))], nil)
             }
             return ([], nil)
@@ -83,7 +83,7 @@ public struct ClaudeStreamParser: Sendable {
             for c in m["message"]?["content"]?.array ?? [] where c["type"]?.string == "tool_result" {
                 let isErr = c["is_error"]?.bool ?? false
                 let text = Self.text(of: c["content"])
-                steps.append(AgentStep(kind: .toolResult, title: isErr ? "Ошибка: \(short(text, 200))" : short(text, 200),
+                steps.append(AgentStep(kind: .toolResult, title: isErr ? "Error: \(short(text, 200))" : short(text, 200),
                                        detail: text, toolUseID: c["tool_use_id"]?.string, isError: isErr))
             }
             return (steps, nil)
@@ -94,8 +94,8 @@ public struct ClaudeStreamParser: Sendable {
             let r = HarnessResult(success: !isErr, summary: summary, costUSD: m["total_cost_usd"]?.double, turns: m["num_turns"]?.int, deniedTools: denied)
             var detail = summary
             if let c = r.costUSD { detail += String(format: "\n$%.4f", c) }
-            if !denied.isEmpty { detail += "\nОтказано: " + denied.joined(separator: ", ") }
-            return ([AgentStep(kind: .result, title: isErr ? "Завершено с ошибкой" : "Готово", detail: detail, isError: isErr)], r)
+            if !denied.isEmpty { detail += "\nDenied: " + denied.joined(separator: ", ") }
+            return ([AgentStep(kind: .result, title: isErr ? "Finished with an error" : "Done", detail: detail, isError: isErr)], r)
         default:
             return ([], nil)
         }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- English interface.
+- “Materials” is listed in the sidebar (under Done).
+- Smaller text in the agent's step list.
+- Minutes headings follow the material's language.
+
 ## 0.4.0
 
 - «Материалы»: вставьте транскрипт встречи, заметки или переписку; по кнопке «Обработать» агент пишет минуты (кратко, решения, action items, открытые вопросы) и предлагает пункты. Задачи создаёте вы галочками, они ссылаются на материал.

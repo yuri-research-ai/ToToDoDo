@@ -49,7 +49,7 @@ final class ReminderScheduler {
                     UserDefaults.standard.set(true, forKey: key)
                     fire = now.addingTimeInterval(60)
                 }
-                n.schedule(id: "due-\(t.id)", at: fire, title: "Срок: \(t.title)", body: t.project.map { "Проект \($0)" } ?? "Сегодня",
+                n.schedule(id: "due-\(t.id)", at: fire, title: "Due: \(t.title)", body: t.project.map { "Project \($0)" } ?? "Today",
                            category: .due, info: ["task": t.id])
             }
         }
@@ -63,10 +63,10 @@ final class ReminderScheduler {
             let todayCount = open.filter { $0.today || ($0.dueAt.map { $0 < endOfThatDay } ?? false) }.count
             let overdue = open.filter { ($0.dueAt.map { $0 < cal.startOfDay(for: next) } ?? false) }.count
             let inbox = open.filter { $0.status == .inbox }.count
-            var body = "На сегодня: \(todayCount)"
-            if overdue > 0 { body += ", просрочено: \(overdue)" }
-            if inbox > 0 { body += ", во «Входящих»: \(inbox)" }
-            n.schedule(id: "digest", at: next, title: "Доброе утро", body: body, category: .info, info: ["window": "main"])
+            var body = "Today: \(todayCount)"
+            if overdue > 0 { body += ", overdue: \(overdue)" }
+            if inbox > 0 { body += ", in Inbox: \(inbox)" }
+            n.schedule(id: "digest", at: next, title: "Good morning", body: body, category: .info, info: ["window": "main"])
         }
         Log.shared.debug(.notify, "rescheduled", ["due": .int(due.count), "digest": .bool(digestEnabled)])
     }
@@ -121,7 +121,7 @@ enum ExternalInput {
     }
 }
 
-/// `NSServices` handler: "Создать задачу в ToToDoDo" for selected text in any app.
+/// `NSServices` handler: "Create Task in ToToDoDo" for selected text in any app.
 final class ServiceProvider: NSObject {
     @objc func createTask(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         let text = pboard.string(forType: .string) ?? pboard.string(forType: .URL) ?? ""
@@ -129,7 +129,7 @@ final class ServiceProvider: NSObject {
         MainActor.assumeIsolated {
             let model = AppEnvironment.shared.model
             if let t = model.importText(text) {
-                Notifier.shared.post(id: "svc-\(t.id)", title: "Задача добавлена", body: t.title, category: .info, info: ["task": t.id])
+                Notifier.shared.post(id: "svc-\(t.id)", title: "Task added", body: t.title, category: .info, info: ["task": t.id])
             }
             Log.shared.info(.ui, "service create task")
         }

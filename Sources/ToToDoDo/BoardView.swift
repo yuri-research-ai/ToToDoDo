@@ -11,7 +11,7 @@ struct BoardView: View {
 
     func cards(_ s: TaskStatus) -> [TaskItem] {
         if s == .done {
-            // Recently finished only; the full archive is in "Готово".
+            // Recently finished only; the full archive is in "Done".
             let since = Calendar.current.date(byAdding: .day, value: -7, to: Date())!
             let base: [TaskItem]
             if case .done = model.sidebar { base = model.visible } else { base = model.tasks }

@@ -150,10 +150,11 @@ public enum AgentPrompts {
 
         1. Call `get_material` with that id. Read the hint first: it may say what the meeting was and who the user is.
         2. Write minutes in Markdown, in the material's language:
-           - **Кратко** — 2–4 sentences: what it was about and the outcome;
-           - **Решения** — what was decided;
+           - **Summary** — 2–4 sentences: what it was about and the outcome;
+           - **Decisions** — what was decided;
            - **Action items** — who does what by when;
-           - **Открытые вопросы** — what stayed unresolved.
+           - **Open questions** — what stayed unresolved.
+           Write the headings and the text in the material's language.
            Be faithful to the text: no invented facts, names or dates. Skip empty sections.
         3. Call `save_minutes` with `id`, `minutes`, a short descriptive `title` and `action_items` — every concrete action \
         item, one per entry, with `owner`, `due` (only if agreed) and `mine: true` when it is the user's.

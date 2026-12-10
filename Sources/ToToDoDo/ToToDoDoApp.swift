@@ -89,21 +89,21 @@ final class AppEnvironment {
         }
         runner.onPermissionRequest = { req in
             // The card in the Agent window is enough when that window is in front.
-            let agentInFront = NSApp.isActive && NSApp.keyWindow?.title == "Агент"
+            let agentInFront = NSApp.isActive && NSApp.keyWindow?.title == "Agent"
             if !agentInFront {
-                n.post(id: "perm-\(req.id)", title: "Агент просит разрешение", body: req.tool + (req.argument.map { "\n\($0)" } ?? ""),
+                n.post(id: "perm-\(req.id)", title: "The agent asks for permission", body: req.tool + (req.argument.map { "\n\($0)" } ?? ""),
                        category: .permission, info: ["permission": req.id], sound: true)
             }
         }
         runner.onRunFinished = { rec in
             n.remove(ids: [])
             if rec.status == .failed || rec.status == .timedOut {
-                n.post(id: "run-\(rec.id)", title: "Агент: сбой", body: "\(RunTitle.of(rec)): \(rec.error ?? rec.status.rawValue)",
+                n.post(id: "run-\(rec.id)", title: "Agent failed", body: "\(RunTitle.of(rec)): \(rec.error ?? rec.status.rawValue)",
                        category: .agentFailed, info: ["window": "agent"])
             }
             let failedOutbox = (try? model.store.outbox(states: [.failed]))?.filter { $0.traceID == rec.traceID || $0.claimedBy == rec.profile } ?? []
             if !failedOutbox.isEmpty, rec.trigger == "outbox" {
-                n.post(id: "outbox-\(rec.id)", title: "Не удалось закрыть в источнике", body: "\(failedOutbox.count) — откройте задачу, чтобы повторить",
+                n.post(id: "outbox-\(rec.id)", title: "Could not close in source", body: "\(failedOutbox.count) — open the task to retry",
                        category: .agentFailed, info: ["task": failedOutbox[0].taskID])
             }
         }
@@ -120,7 +120,7 @@ final class AppEnvironment {
             Task { @MainActor in
                 guard let self else { return }
                 for (agent, count) in self.agentAdded {
-                    Notifier.shared.post(id: "added-\(ULID.make())", title: "\(agent) добавил задач: \(count)", body: "Они во «Входящих».",
+                    Notifier.shared.post(id: "added-\(ULID.make())", title: "\(agent) added \(count) tasks", body: "They are in the Inbox.",
                                          category: .info, info: ["window": "main"])
                 }
                 self.agentAdded = [:]
@@ -152,13 +152,13 @@ struct ToToDoDoApp: App {
             TextSizeCommands()
         }
 
-        Window("Подключить AI", id: "connect") {
+        Window("Connect AI", id: "connect") {
             ConnectAIView()
                 .uiScaled()
         }
         .defaultSize(width: 640, height: 640)
 
-        Window("Агент", id: "agent") {
+        Window("Agent", id: "agent") {
             AgentWindow()
                 .environmentObject(model)
                 .environmentObject(runner)
@@ -193,7 +193,7 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
-            Button("Отменить") {
+            Button("Undo") {
                 // A focused text field keeps its own undo.
                 if NSApp.keyWindow?.firstResponder is NSTextView {
                     NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
@@ -202,35 +202,35 @@ struct AppCommands: Commands {
                 }
             }
             .keyboardShortcut("z")
-            Button("Повторить") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+            Button("Retry") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandGroup(after: .appSettings) {
-            OpenWindowButton(title: "Подключить AI…", id: "connect")
+            OpenWindowButton(title: "Connect AI…", id: "connect")
         }
         CommandGroup(after: .newItem) {
-            Button("Новая задача") { NotificationCenter.default.post(name: .focusNewTask, object: nil) }
+            Button("New Task") { NotificationCenter.default.post(name: .focusNewTask, object: nil) }
                 .keyboardShortcut("n")
         }
-        CommandMenu("Задачи") {
-            Button("Палитра команд") { model.showPalette = true }
+        CommandMenu("Tasks") {
+            Button("Command Palette") { model.showPalette = true }
                 .keyboardShortcut("k")
             Divider()
-            Button("Готово / вернуть") { model.toggleDoneSelected() }
+            Button("Done / Reopen") { model.toggleDoneSelected() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(model.selection.isEmpty)
-            Button("Сегодня") { model.toggleTodaySelected() }
+            Button("Today") { model.toggleTodaySelected() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(model.selection.isEmpty)
             Divider()
             ForEach(0..<4) { p in
-                Button("Приоритет P\(p)") { model.setPriority(p) }
+                Button("Priority P\(p)") { model.setPriority(p) }
                     .keyboardShortcut(KeyEquivalent(Character("\(p + 1)")), modifiers: .command)
                     .disabled(model.selection.isEmpty)
             }
             Divider()
-            Button("Список") { model.mode = .list }.keyboardShortcut("1", modifiers: [.command, .option])
-            Button("Доска") { model.mode = .board }.keyboardShortcut("2", modifiers: [.command, .option])
+            Button("List") { model.mode = .list }.keyboardShortcut("1", modifiers: [.command, .option])
+            Button("Board") { model.mode = .board }.keyboardShortcut("2", modifiers: [.command, .option])
         }
     }
 }
@@ -277,9 +277,9 @@ struct UpdateBanner: View {
         if let v = updates.readyVersion {
             HStack {
                 Image(systemName: "arrow.down.circle")
-                Text("Обновление \(v) готово")
+                Text("Update \(v) is ready")
                 Spacer()
-                Button("Перезапустить") { updates.restartToUpdate() }
+                Button("Restart") { updates.restartToUpdate() }
                     .buttonStyle(.borderless)
             }
             .sFont(.callout)
@@ -290,8 +290,8 @@ struct UpdateBanner: View {
         if let v = updates.justUpdatedTo {
             HStack {
                 Image(systemName: "checkmark.seal")
-                Text("Обновлено до \(v)")
-                Link("Что нового", destination: UpdateController.changelogURL)
+                Text("Updated to \(v)")
+                Link("What's new", destination: UpdateController.changelogURL)
                 Spacer()
                 Button { updates.justUpdatedTo = nil } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
@@ -314,10 +314,10 @@ struct MenuBarContent: View {
             UpdateBanner()
             MenuBarAgentStatus()
             VStack(alignment: .leading, spacing: 6) {
-                Text("Сегодня").sFont(.headline)
+                Text("Today").sFont(.headline)
                 let top = Array(model.items(for: .today).prefix(8))
                 if top.isEmpty {
-                    Text("На сегодня ничего").foregroundStyle(.secondary)
+                    Text("Nothing for today").foregroundStyle(.secondary)
                 }
                 ForEach(top) { t in
                     HStack {
@@ -334,12 +334,12 @@ struct MenuBarContent: View {
             .padding(12)
             Divider()
             HStack {
-                Button("Открыть ToToDoDo") {
+                Button("Open ToToDoDo") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 Spacer()
-                Button("Выйти") { NSApp.terminate(nil) }
+                Button("Quit") { NSApp.terminate(nil) }
             }
             .padding(10)
         }
@@ -372,7 +372,7 @@ struct MenuBarAgentStatus: View {
             } label: {
                 HStack {
                     Image(systemName: runner.isWaitingForPermission ? "hand.raised.fill" : "sparkles")
-                    Text(runner.isWaitingForPermission ? "Агент ждёт ответа" : "Агент работает")
+                    Text(runner.isWaitingForPermission ? "Agent is waiting for you" : "Agent is working")
                     Spacer()
                     Image(systemName: "chevron.right")
                 }

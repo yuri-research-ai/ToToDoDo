@@ -11,7 +11,7 @@ struct InspectorView: View {
         } else if model.selection.count > 1 {
             MultiSelectionPanel()
         } else {
-            ContentUnavailableView("Нет выбранной задачи", systemImage: "sidebar.right")
+            ContentUnavailableView("No task selected", systemImage: "sidebar.right")
         }
     }
 }
@@ -21,14 +21,14 @@ struct MultiSelectionPanel: View {
 
     var body: some View {
         Form {
-            Section("Выбрано: \(model.selection.count)") {
-                Button("Готово / вернуть") { model.toggleDoneSelected() }
-                Button("Сегодня вкл/выкл") { model.toggleTodaySelected() }
-                Picker("Приоритет", selection: Binding(get: { -1 }, set: { if $0 >= 0 { model.setPriority($0) } })) {
+            Section("Selected: \(model.selection.count)") {
+                Button("Done / Reopen") { model.toggleDoneSelected() }
+                Button("Toggle Today") { model.toggleTodaySelected() }
+                Picker("Priority", selection: Binding(get: { -1 }, set: { if $0 >= 0 { model.setPriority($0) } })) {
                     Text("—").tag(-1)
                     ForEach(0..<4) { Text("P\($0)").tag($0) }
                 }
-                Picker("Статус", selection: Binding(get: { Optional<TaskStatus>.none }, set: { s in if let s { model.setStatus(s, ids: Array(model.selection)) } })) {
+                Picker("Status", selection: Binding(get: { Optional<TaskStatus>.none }, set: { s in if let s { model.setStatus(s, ids: Array(model.selection)) } })) {
                     Text("—").tag(Optional<TaskStatus>.none)
                     ForEach(TaskStatus.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
@@ -52,50 +52,50 @@ struct TaskDetail: View {
     var body: some View {
         Form {
             Section {
-                TextField("Название", text: $title, axis: .vertical)
+                TextField("Title", text: $title, axis: .vertical)
                     .sFont(.title3, weight: .semibold)
                     .onSubmit(saveTitle)
                     .onChange(of: title) { _, _ in }
                 HStack {
-                    Picker("Статус", selection: Binding(get: { task.status }, set: { model.update(task.id, TaskPatch(status: $0), op: "status") })) {
+                    Picker("Status", selection: Binding(get: { task.status }, set: { model.update(task.id, TaskPatch(status: $0), op: "status") })) {
                         ForEach(TaskStatus.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                 }
-                Picker("Приоритет", selection: Binding(get: { task.priority }, set: { model.setPriority($0, ids: [task.id]) })) {
+                Picker("Priority", selection: Binding(get: { task.priority }, set: { model.setPriority($0, ids: [task.id]) })) {
                     ForEach(0..<4) { p in Text("P\(p) — \(PriorityStyle.name(p))").tag(p) }
                 }
                 if task.priorityLocked {
                     LabeledContent("") {
-                        Button("Разрешить агенту менять приоритет") { model.update(task.id, TaskPatch(priorityLocked: false), op: "unlock_priority") }
+                        Button("Let the agent change the priority") { model.update(task.id, TaskPatch(priorityLocked: false), op: "unlock_priority") }
                             .buttonStyle(.link).sFont(.caption)
                     }
                 }
-                Toggle("Сегодня", isOn: Binding(get: { task.today }, set: { model.update(task.id, TaskPatch(today: $0), op: $0 ? "today_on" : "today_off") }))
+                Toggle("Today", isOn: Binding(get: { task.today }, set: { model.update(task.id, TaskPatch(today: $0), op: $0 ? "today_on" : "today_off") }))
                 DueRow(task: task)
-                TextField("Проект", text: $project).onSubmit(saveProject)
-                TextField("Теги", text: $tags, prompt: Text("через пробел")).onSubmit(saveTags)
+                TextField("Project", text: $project).onSubmit(saveProject)
+                TextField("Tags", text: $tags, prompt: Text("space-separated")).onSubmit(saveTags)
             }
 
-            Section("Заметки") {
+            Section("Notes") {
                 TextEditor(text: $notes)
                     .sFont(.body)
                     .frame(minHeight: 120)
                     .scrollContentBackground(.hidden)
             }
 
-            Section("Источники") {
+            Section("Sources") {
                 ForEach(task.links) { l in
                     LinkRow(link: l, outbox: (model.outboxByTask[task.id] ?? []).filter { $0.linkID == l.id })
                 }
                 HStack {
-                    TextField("Добавить ссылку", text: $newLink).onSubmit(addLink)
-                    Button("Добавить", action: addLink).disabled(URL(string: newLink)?.host == nil)
+                    TextField("Add link", text: $newLink).onSubmit(addLink)
+                    Button("Add", action: addLink).disabled(URL(string: newLink)?.host == nil)
                 }
             }
 
             AgentTaskSection(task: task)
 
-            Section("Активность") {
+            Section("Activity") {
                 ForEach(events) { e in
                     HStack(alignment: .firstTextBaseline) {
                         Image(systemName: e.actor == TaskStore.userActor ? "person" : "sparkles")
@@ -107,7 +107,7 @@ struct TaskDetail: View {
                         }
                     }
                 }
-                LabeledContent("Создана", value: "\(task.createdBy), \(task.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                LabeledContent("Created", value: "\(task.createdBy), \(task.createdAt.formatted(date: .abbreviated, time: .shortened))")
                     .sFont(.caption)
             }
         }
@@ -176,16 +176,16 @@ struct DueRow: View {
     var body: some View {
         HStack {
             if let d = task.dueAt {
-                DatePicker("Срок", selection: Binding(get: { d }, set: { model.update(task.id, TaskPatch(dueAt: .some($0)), op: "due") }),
+                DatePicker("Due", selection: Binding(get: { d }, set: { model.update(task.id, TaskPatch(dueAt: .some($0)), op: "due") }),
                            displayedComponents: .date)
                 Button { model.update(task.id, TaskPatch(dueAt: .some(nil)), op: "due_clear") } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
             } else {
-                LabeledContent("Срок") {
+                LabeledContent("Due") {
                     HStack {
-                        Button("Сегодня") { setDue(0) }
-                        Button("Завтра") { setDue(1) }
-                        Button("Через неделю") { setDue(7) }
+                        Button("Today") { setDue(0) }
+                        Button("Tomorrow") { setDue(1) }
+                        Button("In a week") { setDue(7) }
                     }
                     .buttonStyle(.link)
                 }
@@ -211,10 +211,10 @@ struct LinkRow: View {
                 if let t = link.externalTitle { Text(t).lineLimit(1).foregroundStyle(.secondary) }
                 Spacer()
                 Button { model.removeLink(link) } label: { Image(systemName: "minus.circle") }
-                    .buttonStyle(.borderless).help("Отвязать")
+                    .buttonStyle(.borderless).help("Unlink")
             }
             if let c = link.closedInSourceAt {
-                Text("Закрыто в \(link.source.title) \(c.formatted(date: .abbreviated, time: .shortened))")
+                Text("Closed in \(link.source.title) \(c.formatted(date: .abbreviated, time: .shortened))")
                     .sFont(.caption).foregroundStyle(.green)
             }
             ForEach(outbox.filter { $0.state != .done }) { o in
@@ -223,7 +223,7 @@ struct LinkRow: View {
                     if let e = o.error { Text(e).sFont(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     Spacer()
                     if o.state == .failed {
-                        Button("Повторить") { model.retryOutbox(o) }.buttonStyle(.link).sFont(.caption)
+                        Button("Retry") { model.retryOutbox(o) }.buttonStyle(.link).sFont(.caption)
                     }
                 }
             }

@@ -119,9 +119,9 @@ struct TextSizeCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             Divider()
-            Button("Крупнее") { UIScale.bigger() }.keyboardShortcut("+", modifiers: .command)
-            Button("Мельче") { UIScale.smaller() }.keyboardShortcut("-", modifiers: .command)
-            Button("Обычный размер") { UIScale.reset() }.keyboardShortcut("0", modifiers: .command)
+            Button("Bigger") { UIScale.bigger() }.keyboardShortcut("+", modifiers: .command)
+            Button("Smaller") { UIScale.smaller() }.keyboardShortcut("-", modifiers: .command)
+            Button("Actual Size") { UIScale.reset() }.keyboardShortcut("0", modifiers: .command)
         }
     }
 }

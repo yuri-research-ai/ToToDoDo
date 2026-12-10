@@ -9,13 +9,13 @@ enum SidebarItem: Hashable {
 
     var title: String {
         switch self {
-        case .inbox: "Входящие"
-        case .today: "Сегодня"
-        case .upcoming: "Предстоящие"
-        case .waiting: "Ожидание"
-        case .all: "Все"
-        case .done: "Готово"
-        case .materials: "Материалы"
+        case .inbox: "Inbox"
+        case .today: "Today"
+        case .upcoming: "Upcoming"
+        case .waiting: "Waiting"
+        case .all: "All"
+        case .done: "Done"
+        case .materials: "Materials"
         case .source(let s): s.title
         case .project(let p): p
         }
@@ -38,7 +38,7 @@ enum SidebarItem: Hashable {
 
 enum ListMode: String, CaseIterable {
     case list, board
-    var title: String { self == .list ? "Список" : "Доска" }
+    var title: String { self == .list ? "List" : "Board" }
 }
 
 /// UI state over the store. Every mutation goes through here so it is logged
@@ -64,7 +64,7 @@ final class AppModel: ObservableObject {
     /// Ids of tasks that just completed, for the completion animation.
     @Published var justCompleted: Set<String> = []
 
-    /// Soft limit for "Сегодня"; exceeding it only shows a hint.
+    /// Soft limit for "Today"; exceeding it only shows a hint.
     let todayLimit = 7
 
     /// Called after a UI action enqueued outbox rows (AgentRunner hooks in here).

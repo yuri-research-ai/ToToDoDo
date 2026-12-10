@@ -33,32 +33,32 @@ struct ConnectAIView: View {
                     Image(systemName: env.mcp == nil ? "xmark.octagon.fill" : "checkmark.circle.fill")
                         .foregroundStyle(env.mcp == nil ? .red : .green)
                     if let e = env.mcpError {
-                        Text("MCP-сервер не запустился: \(e)")
+                        Text("MCP server failed to start: \(e)")
                     } else {
-                        Text("MCP-сервер работает: \(url)").textSelection(.enabled)
+                        Text("MCP server is running: \(url)").textSelection(.enabled)
                     }
                 }
-                Text("Агент подключается через `ToToDoDo mcp-stdio`: мост сам берёт токен из папки приложения, поэтому в настройках клиента секретов нет. Если приложение не запущено, мост его запустит.")
+                Text("Agents connect through `ToToDoDo mcp-stdio`: the bridge reads the token from the app's folder, so client configs contain no secrets. If the app is not running, the bridge starts it.")
                     .foregroundStyle(.secondary)
 
-                Snippet(title: "Claude Code", note: "Выполните в терминале:", text: claudeCode, copied: $copied)
-                Snippet(title: "Claude Desktop", note: "Добавьте в ~/Library/Application Support/Claude/claude_desktop_config.json:", text: claudeDesktop, copied: $copied)
-                Snippet(title: "opencode", note: "Добавьте в opencode.json:", text: opencode, copied: $copied)
-                Snippet(title: "Другой клиент (stdio)", note: "Команда и аргументы:", text: genericStdio, copied: $copied)
+                Snippet(title: "Claude Code", note: "Run in Terminal:", text: claudeCode, copied: $copied)
+                Snippet(title: "Claude Desktop", note: "Add to ~/Library/Application Support/Claude/claude_desktop_config.json:", text: claudeDesktop, copied: $copied)
+                Snippet(title: "opencode", note: "Add to opencode.json:", text: opencode, copied: $copied)
+                Snippet(title: "Other client (stdio)", note: "Command and arguments:", text: genericStdio, copied: $copied)
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Для клиентов, которые умеют только HTTP: адрес \(url) и заголовок `Authorization: Bearer <токен>`. Токен хранится в файле с правами 0600 и показывается только при копировании.")
+                        Text("For HTTP-only clients: address \(url) and header `Authorization: Bearer <token>`. The token is stored in a 0600 file and only shown when you copy it.")
                             .foregroundStyle(.secondary)
                         HStack {
-                            Button("Скопировать адрес") { copy(url, "url") }
-                            Button("Скопировать заголовок с токеном") {
+                            Button("Copy Address") { copy(url, "url") }
+                            Button("Copy header with token") {
                                 if let t = try? String(contentsOf: AppPaths.tokenURL, encoding: .utf8) {
                                     copy("Authorization: Bearer \(t.trimmingCharacters(in: .whitespacesAndNewlines))", "token")
                                     Log.shared.info(.mcp, "token copied to clipboard by user")
                                 }
                             }
-                            if copied == "token" || copied == "url" { Text("Скопировано").foregroundStyle(.green) }
+                            if copied == "token" || copied == "url" { Text("Copied").foregroundStyle(.green) }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,11 +66,11 @@ struct ConnectAIView: View {
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Готовые задания для агента (MCP prompts): \(AgentPrompts.all.map(\.name).joined(separator: ", ")).")
-                        Text("Они же лежат в папке integrations/ репозитория.").foregroundStyle(.secondary)
+                        Text("Ready-made agent prompts (MCP prompts): \(AgentPrompts.all.map(\.name).joined(separator: ", ")).")
+                        Text("The same files are in the repository's integrations/ folder.").foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                } label: { Text("Задания").sFont(.headline) }
+                } label: { Text("Prompts").sFont(.headline) }
             }
             .padding(20)
         }
@@ -101,12 +101,12 @@ struct Snippet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                 HStack {
-                    Button("Скопировать") {
+                    Button("Copy") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
                         copied = title
                     }
-                    if copied == title { Text("Скопировано").foregroundStyle(.green) }
+                    if copied == title { Text("Copied").foregroundStyle(.green) }
                 }
             }
         } label: { Text(title).sFont(.headline) }

@@ -8,10 +8,10 @@ public enum MaterialStatus: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .new: "не обработан"
-        case .processing: "обрабатывается"
-        case .done: "обработан"
-        case .failed: "ошибка"
+        case .new: "not processed"
+        case .processing: "processing"
+        case .done: "processed"
+        case .failed: "failed"
         }
     }
 }
@@ -33,7 +33,7 @@ public struct SourceMaterial: Codable, Equatable, Identifiable, Sendable, Hashab
     public var id: String
     public var title: String
     public var body: String
-    /// The user's note to the agent: "встреча с …, сфокусируйся на …".
+    /// The user's note to the agent: "meeting with …, focus on …".
     public var hint: String
     public var status: MaterialStatus
     public var minutes: String
@@ -131,7 +131,7 @@ extension TaskStore {
 
     static func defaultTitle(for body: String, now: Date) -> String {
         let first = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
-        if first.isEmpty { return "Материал \(now.formatted(date: .abbreviated, time: .shortened))" }
+        if first.isEmpty { return "Material \(now.formatted(date: .abbreviated, time: .shortened))" }
         return first.count > 80 ? String(first.prefix(80)) + "…" : first
     }
 
@@ -220,8 +220,8 @@ extension TaskStore {
                 // A task removed by undo frees the item again.
                 if let tid = item.taskID, try task(id: tid) != nil { continue }
                 let m = try loadMaterial(item.materialID)
-                var notes = "Из материала «\(m.title)»"
-                if let o = item.owner, !item.mine { notes += "\nИсполнитель: \(o)" }
+                var notes = "From material “\(m.title)”"
+                if let o = item.owner, !item.mine { notes += "\nOwner: \(o)" }
                 notes += "\n\n\(item.text)"
                 let draft = TaskItem(title: Self.taskTitle(item.text), notes: notes, status: item.mine || item.owner == nil ? .todo : .waiting,
                                      dueAt: item.dueAt)

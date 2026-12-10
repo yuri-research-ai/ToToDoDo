@@ -53,7 +53,7 @@ public enum MaterialTools {
                 inputSchema: TaskTools.obj([
                     "id": ["type": "string"],
                     "minutes": ["type": "string", "description": "Markdown minutes in the material's language."],
-                    "title": ["type": "string", "description": "Short descriptive title, e.g. 'Созвон по релизу 2.4, 10 дек'."],
+                    "title": ["type": "string", "description": "Short descriptive title in the material's language, e.g. 'Release 2.4 sync, Dec 10'."],
                     "action_items": ["type": "array", "items": TaskTools.obj([
                         "text": ["type": "string", "description": "What has to be done, verb first, one line, enough context to act on."],
                         "owner": ["type": "string", "description": "Who is responsible, as named in the material."],

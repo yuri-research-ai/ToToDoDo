@@ -15,7 +15,7 @@ func tempDir(_ name: String = "tt") -> URL {
 
     @Test func initToolUseResult() {
         let (s1, _) = p.parse(#"{"type":"system","subtype":"init","model":"claude-x","mcp_servers":[{"name":"totododo","status":"connected"}]}"#)
-        #expect(s1.first?.title == "Старт · claude-x")
+        #expect(s1.first?.title == "Start · claude-x")
         #expect(s1.first?.detail.contains("totododo: connected") == true)
 
         let (s2, _) = p.parse(#"{"type":"assistant","message":{"content":[{"type":"text","text":"Closing ABC-1"},{"type":"tool_use","id":"tu1","name":"mcp__youtrack__update_issue","input":{"issue_id":"ABC-1","state":"Fixed"}}]}}"#)
@@ -207,7 +207,7 @@ func tempDir(_ name: String = "tt") -> URL {
         r2.enqueue(RunRequest(profileID: "m", trigger: "manual", title: "t", prompt: "x"))
         try await waitIdle(r2)
         #expect(r2.history.first?.status == .failed)
-        #expect(r2.history.first?.error?.contains("Не найден") == true)
+        #expect(r2.history.first?.error?.contains("not found") == true)
     }
 
     @Test func timeoutKills() async throws {
@@ -328,7 +328,7 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(r.history.count == 1)
         let after = try #require(try r.store.material(id: m.id))
         #expect(after.status == .failed)
-        #expect(after.error == "агент не сохранил минуты")
+        #expect(after.error == "the agent did not save minutes")
         #expect(after.runID == r.history.first?.id)
         #expect(r.history.first?.prompt.contains(m.id) == true)
     }

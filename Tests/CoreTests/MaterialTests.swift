@@ -25,7 +25,7 @@ import Testing
         #expect(tasks.count == 2)
         #expect(tasks[0].status == .todo)
         #expect(tasks[1].status == .waiting, "someone else's item waits")
-        #expect(tasks[1].notes.contains("Исполнитель: Петя"))
+        #expect(tasks[1].notes.contains("Owner: Петя"))
         #expect(tasks[0].links.first?.url == SourceMaterial.url(m.id))
         // Idempotent: picking again creates nothing.
         #expect(try s.createTasks(fromItems: done.items.map(\.id)).isEmpty)

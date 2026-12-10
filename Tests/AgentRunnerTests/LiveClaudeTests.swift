@@ -94,7 +94,7 @@ extension LiveClaudeTests {
         #expect(rec.trigger == "outbox")
         let o = try #require(try store.outbox().first)
         #expect(o.state == .failed || o.state == .done)
-        #expect(o.error != "агент не подтвердил выполнение", "the agent acknowledged the item itself")
+        #expect(o.error != "the agent did not acknowledge it", "the agent acknowledged the item itself")
     }
 }
 

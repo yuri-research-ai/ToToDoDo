@@ -46,22 +46,22 @@ struct MainView: View {
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 480)
             }
         }
-        .searchable(text: $model.search, placement: .toolbar, prompt: "Поиск")
+        .searchable(text: $model.search, placement: .toolbar, prompt: "Search")
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 SyncMenu()
                 AgentStatusButton()
             }
             ToolbarItemGroup {
-                Picker("Вид", selection: $model.mode) {
+                Picker("View", selection: $model.mode) {
                     ForEach(ListMode.allCases, id: \.self) { m in
                         Image(systemName: m == .list ? "list.bullet" : "rectangle.split.3x1").tag(m)
                     }
                 }
                 .pickerStyle(.segmented)
-                .help("Список / Доска")
+                .help("List / Board")
                 Button { model.showInspector.toggle() } label: { Image(systemName: "sidebar.right") }
-                    .help("Панель деталей")
+                    .help("Details panel")
             }
         }
         .navigationTitle(model.sidebar.title)
@@ -99,23 +99,20 @@ struct SidebarView: View {
     var body: some View {
         List(selection: Binding(get: { model.sidebar }, set: { if let v = $0 { model.sidebar = v } })) {
             Section {
-                ForEach([SidebarItem.inbox, .today, .upcoming, .waiting, .all, .done], id: \.self) { item in
+                ForEach([SidebarItem.inbox, .today, .upcoming, .waiting, .all, .done, .materials], id: \.self) { item in
                     SidebarRow(item: item)
                 }
             }
-            Section {
-                SidebarRow(item: .materials)
-            }
             if !model.sources.isEmpty {
-                Section("Источники") {
+                Section("Sources") {
                     ForEach(model.sources, id: \.self) { s in
-                        SidebarRow(item: .source(s), subtitle: model.syncTimes[s].map { "обновлено \(relative($0))" })
+                        SidebarRow(item: .source(s), subtitle: model.syncTimes[s].map { "updated \(relative($0))" })
                             .contextMenu { SourceMenu(source: s) }
                     }
                 }
             }
             if !model.projects.isEmpty {
-                Section("Проекты") {
+                Section("Projects") {
                     ForEach(model.projects, id: \.self) { p in SidebarRow(item: .project(p)) }
                 }
             }
@@ -125,9 +122,9 @@ struct SidebarView: View {
 
     func relative(_ d: Date) -> String {
         let m = Int(Date().timeIntervalSince(d) / 60)
-        if m < 1 { return "только что" }
-        if m < 60 { return "\(m) мин назад" }
-        if m < 60 * 24 { return "\(m / 60) ч назад" }
+        if m < 1 { return "just now" }
+        if m < 60 { return "\(m) min ago" }
+        if m < 60 * 24 { return "\(m / 60) h ago" }
         return d.formatted(date: .abbreviated, time: .omitted)
     }
 }
@@ -152,7 +149,7 @@ struct SidebarRow: View {
             Spacer()
             if item == .today, n > model.todayLimit {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
-                    .help("В «Сегодня» больше \(model.todayLimit) задач")
+                    .help("More than \(model.todayLimit) tasks in Today")
             }
             if n > 0, item != .done {
                 Text("\(n)").sFont(.caption).monospacedDigit().foregroundStyle(.secondary)
@@ -195,7 +192,7 @@ struct TaskListView: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "plus.circle.fill").foregroundStyle(Color.accentColor)
-                TextField("Новая задача — !1 #тег @завтра, ссылка", text: $newTitle)
+                TextField("New task — !1 #tag @tomorrow, link", text: $newTitle)
                     .textFieldStyle(.plain)
                     .focused($newFocused)
                     .onSubmit {
@@ -287,10 +284,10 @@ enum PriorityStyle {
 
     static func name(_ p: Int) -> String {
         switch p {
-        case 0: "Срочно"
-        case 1: "Важно"
-        case 2: "Обычно"
-        default: "Когда-нибудь"
+        case 0: "Urgent"
+        case 1: "Important"
+        case 2: "Normal"
+        default: "Someday"
         }
     }
 }
@@ -306,13 +303,13 @@ struct EmptyState: View {
             } else {
                 switch item {
                 case .inbox:
-                    ContentUnavailableView("Входящие пусты", systemImage: "tray", description: Text("Сюда попадают задачи от агентов и из быстрого ввода."))
+                    ContentUnavailableView("Inbox is empty", systemImage: "tray", description: Text("Tasks from agents and quick entry land here."))
                 case .today:
-                    ContentUnavailableView("На сегодня ничего", systemImage: "sun.max", description: Text("Перетащите задачи в «Сегодня» или нажмите T."))
+                    ContentUnavailableView("Nothing for today", systemImage: "sun.max", description: Text("Drag tasks to Today or press T."))
                 case .done:
-                    ContentUnavailableView("Пока ничего не закрыто", systemImage: "checkmark.circle")
+                    ContentUnavailableView("Nothing finished yet", systemImage: "checkmark.circle")
                 default:
-                    ContentUnavailableView("Пусто", systemImage: "checklist", description: Text("Добавьте задачу полем сверху."))
+                    ContentUnavailableView("Empty", systemImage: "checklist", description: Text("Add a task with the field above."))
                 }
             }
         }
@@ -335,7 +332,7 @@ struct TaskRow: View {
                     .symbolEffect(.bounce, value: model.justCompleted.contains(task.id))
             }
             .buttonStyle(.plain)
-            .help(task.isOpen ? "Готово (X)" : "Вернуть")
+            .help(task.isOpen ? "Done (X)" : "Reopen")
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
@@ -352,7 +349,7 @@ struct TaskRow: View {
         .padding(.vertical, 3)
         .opacity(model.justCompleted.contains(task.id) ? 0.5 : 1)
         .draggable(TaskDrag.payload(dragIDs)) {
-            Label(dragIDs.count > 1 ? "\(dragIDs.count) задачи" : task.title, systemImage: "checklist")
+            Label(dragIDs.count > 1 ? "\(dragIDs.count) tasks" : task.title, systemImage: "checklist")
                 .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         }
         .contextMenu { TaskContextMenu(ids: dragIDs) }
@@ -392,9 +389,9 @@ struct TaskRow: View {
 enum DueFormat {
     static func short(_ d: Date) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "сегодня" }
-        if cal.isDateInTomorrow(d) { return "завтра" }
-        if cal.isDateInYesterday(d) { return "вчера" }
+        if cal.isDateInToday(d) { return "today" }
+        if cal.isDateInTomorrow(d) { return "tomorrow" }
+        if cal.isDateInYesterday(d) { return "yesterday" }
         return d.formatted(.dateTime.day().month(.abbreviated))
     }
 }
@@ -444,20 +441,20 @@ struct SourceChip: View {
             .background(Capsule().fill(Color.secondary.opacity(0.12)))
         }
         .buttonStyle(.plain)
-        .help(target == nil && link.source == .youtrack ? "Укажите адрес YouTrack, чтобы открывать задачи"
-              : (link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — закрыто в источнике" : ""))
+        .help(target == nil && link.source == .youtrack ? "Set the YouTrack address to open issues"
+              : (link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — closed in source" : ""))
         .disabled(target == nil && link.source != .youtrack)
         .popover(isPresented: $askBase, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Адрес YouTrack").sFont(.headline)
-                Text("Инструменты YouTrack не сообщают адрес сервера. Укажите его один раз — ссылки заработают у всех задач.")
+                Text("YouTrack address").sFont(.headline)
+                Text("The YouTrack tools don't report the server address. Set it once and links work for every issue.")
                     .sFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                TextField("https://company.youtrack.cloud или ссылка на любую задачу", text: $baseDraft)
+                TextField("https://company.youtrack.cloud or a link to any issue", text: $baseDraft)
                     .onSubmit(saveBase)
                 HStack {
                     Spacer()
-                    Button("Отмена") { askBase = false }
-                    Button("Сохранить и открыть", action: saveBase).keyboardShortcut(.defaultAction)
+                    Button("Cancel") { askBase = false }
+                    Button("Save and Open", action: saveBase).keyboardShortcut(.defaultAction)
                         .disabled(URL(string: Self.normalizeBase(baseDraft))?.host == nil)
                 }
             }
@@ -498,12 +495,12 @@ struct OutboxBadge: View {
 
     var body: some View {
         if let failed = items.first(where: { $0.state == .failed }) {
-            Label("ошибка", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Label("failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 .help(failed.error ?? "")
         } else if items.contains(where: { $0.state == .claimed }) {
-            Label("агент закрывает…", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(.blue)
+            Label("agent is closing…", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(.blue)
         } else if items.contains(where: { $0.state == .pending }) {
-            Label("ждёт закрытия в источнике", systemImage: "clock").foregroundStyle(.orange)
+            Label("waiting to close in source", systemImage: "clock").foregroundStyle(.orange)
         }
     }
 }
@@ -513,13 +510,13 @@ struct TaskContextMenu: View {
     let ids: [String]
 
     var body: some View {
-        Button("Готово / вернуть") { model.selection = Set(ids); model.toggleDoneSelected() }
-        Button("Сегодня") { model.setToday(true, ids: ids) }
-        Button("Убрать из «Сегодня»") { model.setToday(false, ids: ids) }
-        Menu("Приоритет") {
+        Button("Done / Reopen") { model.selection = Set(ids); model.toggleDoneSelected() }
+        Button("Today") { model.setToday(true, ids: ids) }
+        Button("Remove from Today") { model.setToday(false, ids: ids) }
+        Menu("Priority") {
             ForEach(0..<4) { p in Button("P\(p) — \(PriorityStyle.name(p))") { model.setPriority(p, ids: ids) } }
         }
-        Menu("Статус") {
+        Menu("Status") {
             ForEach(TaskStatus.allCases, id: \.self) { s in Button(s.title) { model.setStatus(s, ids: ids) } }
         }
         AgentMenuItems(ids: ids)

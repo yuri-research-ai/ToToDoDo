@@ -13,22 +13,22 @@ struct AgentWindow: View {
         NavigationSplitView {
             List(selection: $selected) {
                 if let c = runner.current {
-                    Section("Сейчас") { RunRow(record: c.record, live: true).tag(c.id) }
+                    Section("Now") { RunRow(record: c.record, live: true).tag(c.id) }
                 }
                 if !runner.queue.isEmpty {
-                    Section("Очередь") {
+                    Section("Queue") {
                         ForEach(runner.queue) { q in
                             HStack {
                                 Image(systemName: "clock").foregroundStyle(.secondary)
                                 Text(q.title).lineLimit(1)
                                 Spacer()
                                 Button { runner.cancelQueued(q.id) } label: { Image(systemName: "xmark.circle") }
-                                    .buttonStyle(.borderless).help("Убрать из очереди")
+                                    .buttonStyle(.borderless).help("Remove from queue")
                             }
                         }
                     }
                 }
-                Section("История") {
+                Section("History") {
                     ForEach(runner.history.filter { $0.id != runner.current?.id }) { r in RunRow(record: r, live: false).tag(r.id) }
                 }
             }
@@ -41,8 +41,8 @@ struct AgentWindow: View {
                 } else if let id = selected, let r = runner.history.first(where: { $0.id == id }) {
                     HistoryRunView(record: r)
                 } else {
-                    ContentUnavailableView("Агент не запущен", systemImage: "sparkles",
-                                           description: Text("Запуски появляются после действий в списке, по кнопке «Синхронизировать» и «Поручить агенту»."))
+                    ContentUnavailableView("The agent is not running", systemImage: "sparkles",
+                                           description: Text("Runs start after actions in the list, from Sync, and from Delegate to agent."))
                 }
             }
         }
@@ -50,11 +50,11 @@ struct AgentWindow: View {
             ToolbarItemGroup {
                 SyncMenu()
                 if runner.isBusy {
-                    Button(role: .destructive) { runner.stop() } label: { Label("Остановить", systemImage: "stop.fill") }
+                    Button(role: .destructive) { runner.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 }
             }
         }
-        .navigationTitle("Агент")
+        .navigationTitle("Agent")
         .frame(minWidth: 820, minHeight: 520)
     }
 }
@@ -68,7 +68,7 @@ struct RunRow: View {
             RunStatusIcon(status: record.status)
             VStack(alignment: .leading, spacing: 2) {
                 Text(RunTitle.of(record)).lineLimit(1)
-                Text("\(record.profile) · \(record.createdAt.formatted(date: .abbreviated, time: .shortened))\(record.duration.map { " · \(Int($0)) с" } ?? "")")
+                Text("\(record.profile) · \(record.createdAt.formatted(date: .abbreviated, time: .shortened))\(record.duration.map { " · \(Int($0)) s" } ?? "")")
                     .sFont(.caption).foregroundStyle(.secondary)
                 if let e = record.error, !live { Text(e).sFont(.caption).foregroundStyle(.red).lineLimit(2) }
             }
@@ -82,8 +82,8 @@ enum RunTitle {
             return String(line.dropFirst(2))
         }
         switch r.trigger {
-        case "outbox": return "Закрыть в источниках"
-        case "assign": return "Поручение"
+        case "outbox": return "Close in sources"
+        case "assign": return "Delegated task"
         default: return r.trigger
         }
     }
@@ -114,7 +114,7 @@ struct LiveRunView: View {
                 RunStatusIcon(status: run.record.status)
                 Text(RunTitle.of(run.record)).sFont(.headline)
                 Spacer()
-                Button("Лог") { NSWorkspace.shared.activateFileViewerSelecting([run.logURL]) }
+                Button("Log") { NSWorkspace.shared.activateFileViewerSelecting([run.logURL]) }
             }
             .padding(10)
             Divider()
@@ -141,19 +141,19 @@ struct HistoryRunView: View {
                     Text(RunTitle.of(record)).sFont(.headline)
                     Spacer()
                     if FileManager.default.fileExists(atPath: logURL.path) {
-                        Button("Открыть лог") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
+                        Button("Open Log") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
                     }
                 }
-                LabeledContent("Профиль", value: record.profile)
-                LabeledContent("Запуск", value: record.trigger)
-                if let c = record.exitCode { LabeledContent("Код выхода", value: "\(c)") }
-                if let d = record.duration { LabeledContent("Длительность", value: "\(Int(d)) с") }
+                LabeledContent("Profile", value: record.profile)
+                LabeledContent("Trigger", value: record.trigger)
+                if let c = record.exitCode { LabeledContent("Exit code", value: "\(c)") }
+                if let d = record.duration { LabeledContent("Duration", value: "\(Int(d)) s") }
                 if let e = record.error { Text(e).foregroundStyle(.red).textSelection(.enabled) }
-                Text("Команда").sFont(.subheadline, weight: .semibold)
+                Text("Command").sFont(.subheadline, weight: .semibold)
                 Text(record.command).sFont(.caption, design: .monospaced).textSelection(.enabled)
-                Text("Последние шаги").sFont(.subheadline, weight: .semibold)
+                Text("Last steps").sFont(.subheadline, weight: .semibold)
                 Text(record.logTail).sFont(.caption, design: .monospaced).textSelection(.enabled)
-                DisclosureGroup("Задание") {
+                DisclosureGroup("Prompt") {
                     Text(record.prompt).sFont(.caption, design: .monospaced).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -186,7 +186,7 @@ struct StepRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: icon.0).foregroundStyle(icon.1).frame(width: 16)
                 Text(step.title)
-                    .sFont(.body, design: step.kind == .toolCall ? .monospaced : .default)
+                    .sFont(step.kind == .toolCall ? .caption : .callout, design: step.kind == .toolCall ? .monospaced : .default)
                     .foregroundStyle(step.kind == .thinking ? .secondary : .primary)
                     .lineLimit(expanded ? nil : 3)
                 Spacer()
@@ -214,10 +214,10 @@ struct PermissionCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
-                Text("Агент просит разрешение").sFont(.headline)
+                Text("The agent asks for permission").sFont(.headline)
                 Spacer()
                 Text(request.deadline, style: .timer).sFont(.caption, monospacedDigit: true).foregroundStyle(.secondary)
-                    .help("После этого — отказ")
+                    .help("Denied after that")
             }
             Text(request.tool).sFont(.body, weight: .semibold, design: .monospaced)
             if let a = request.argument {
@@ -227,11 +227,11 @@ struct PermissionCard: View {
                     .textSelection(.enabled).lineLimit(10)
             }
             HStack {
-                Button("Разрешить раз") { runner.broker.answer(request.id, .allowOnce) }
+                Button("Allow Once") { runner.broker.answer(request.id, .allowOnce) }
                     .keyboardShortcut(.defaultAction)
-                Button("Всегда разрешать «\(request.suggestedRule)»") { runner.broker.answer(request.id, .allowAlways) }
+                Button("Always allow “\(request.suggestedRule)”") { runner.broker.answer(request.id, .allowAlways) }
                 Spacer()
-                Button("Запретить", role: .destructive) { runner.broker.answer(request.id, .deny) }
+                Button("Deny", role: .destructive) { runner.broker.answer(request.id, .deny) }
             }
         }
         .padding(12)
@@ -247,20 +247,20 @@ struct SyncMenu: View {
 
     var body: some View {
         Menu {
-            Button("Все источники") { runner.sync() }
+            Button("All sources") { runner.sync() }
             Divider()
             Button("YouTrack") { runner.sync(.youtrack) }
             Button("Slack") { runner.sync(.slack) }
             Button("Google Docs / Sheets") { runner.sync(.gdoc) }
             Divider()
-            Button("Закрыть в источниках сейчас") {
+            Button("Close in sources now") {
                 try? runner.store.releaseDeferredOutbox()
                 runner.enqueueOutboxRun()
             }
         } label: {
-            Label("Синхронизировать", systemImage: "arrow.triangle.2.circlepath")
+            Label("Sync", systemImage: "arrow.triangle.2.circlepath")
         }
-        .help("Запустить агента")
+        .help("Run the agent")
         .disabled(runner.profile == nil)
     }
 }
@@ -272,14 +272,14 @@ struct AgentStatusButton: View {
     var body: some View {
         Button { openWindow(id: "agent") } label: {
             if runner.isWaitingForPermission {
-                Label("Агент ждёт ответа", systemImage: "hand.raised.fill").foregroundStyle(.orange)
+                Label("Agent is waiting for you", systemImage: "hand.raised.fill").foregroundStyle(.orange)
             } else if runner.isBusy {
-                Label("Агент работает", systemImage: "sparkles").symbolEffect(.pulse)
+                Label("Agent is working", systemImage: "sparkles").symbolEffect(.pulse)
             } else {
-                Label("Агент", systemImage: "sparkles")
+                Label("Agent", systemImage: "sparkles")
             }
         }
-        .help(runner.isWaitingForPermission ? "Агент ждёт ответа" : runner.isBusy ? "Агент работает" : "Окно агента")
+        .help(runner.isWaitingForPermission ? "Agent is waiting for you" : runner.isBusy ? "Agent is working" : "Agent window")
     }
 }
 
@@ -288,15 +288,15 @@ struct AgentTaskSection: View {
     let task: TaskItem
 
     var body: some View {
-        Section("Агент") {
+        Section("Agent") {
             Button {
                 runner.assign(task)
             } label: {
-                Label("Поручить агенту", systemImage: "sparkles")
+                Label("Delegate to Agent", systemImage: "sparkles")
             }
             .disabled(runner.profile == nil || runner.queue.contains { $0.taskIDs.contains(task.id) })
             if let c = runner.current, c.request.taskIDs.contains(task.id) {
-                Label("Агент работает над задачей", systemImage: "hourglass").foregroundStyle(.secondary)
+                Label("The agent is working on this task", systemImage: "hourglass").foregroundStyle(.secondary)
             }
         }
     }
@@ -309,7 +309,7 @@ struct AgentMenuItems: View {
 
     var body: some View {
         Divider()
-        Button("Поручить агенту") {
+        Button("Delegate to Agent") {
             for id in ids { if let t = model.task(id) { runner.assign(t) } }
         }
         .disabled(runner.profile == nil)
@@ -330,19 +330,19 @@ struct AgentSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Профиль по умолчанию", selection: $runner.defaultProfileID) {
+                Picker("Default profile", selection: $runner.defaultProfileID) {
                     ForEach(profiles) { Text($0.name).tag($0.id) }
                 }
-                Toggle("Запускать агента после действий в списке", isOn: $runner.autoProcessOutbox)
-                Text("Закрытие задачи со ссылкой ставит «закрыть в источнике»; агент запускается через ~30 с, пока работает «Отменить».")
+                Toggle("Run the agent after actions in the list", isOn: $runner.autoProcessOutbox)
+                Text("Closing a linked task queues “close in source”; the agent starts after ~30 s, while Undo still works.")
                     .sFont(.caption).foregroundStyle(.secondary)
             }
-            Section("Синхронизация по расписанию") {
+            Section("Scheduled sync") {
                 ForEach(SyncScheduler.sources, id: \.0) { s, title in
                     HStack {
                         Picker(title, selection: Binding(get: { scheduler.interval(s) }, set: { scheduler.setInterval(s, minutes: $0) })) {
                             ForEach(SyncScheduler.choices, id: \.self) { m in
-                                Text(m == 0 ? "выкл" : m < 60 ? "каждые \(m) мин" : "каждые \(m / 60) ч").tag(m)
+                                Text(m == 0 ? "off" : m < 60 ? "every \(m) min" : "every \(m / 60) h").tag(m)
                             }
                         }
                         if let d = scheduler.lastRun(s) {
@@ -350,8 +350,8 @@ struct AgentSettings: View {
                         }
                     }
                 }
-                Text("Каждый запуск тратит токены. Задания: integrations/sync-*.md.").sFont(.caption).foregroundStyle(.secondary)
-                TextField("Адрес YouTrack", text: $youtrackBase, prompt: Text("https://company.youtrack.cloud"))
+                Text("Every run costs tokens. Prompts: integrations/sync-*.md.").sFont(.caption).foregroundStyle(.secondary)
+                TextField("YouTrack address", text: $youtrackBase, prompt: Text("https://company.youtrack.cloud"))
             }
             if let p = editing {
                 ProfileEditor(profile: p) { saved in
@@ -364,7 +364,7 @@ struct AgentSettings: View {
                     tick += 1
                 }
             }
-            Section("Профили") {
+            Section("Profiles") {
                 ForEach(profiles) { p in
                     HStack {
                         VStack(alignment: .leading) {
@@ -372,11 +372,11 @@ struct AgentSettings: View {
                             Text("\(p.kind.title) · \(p.command)").sFont(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Изменить") { editing = p }
+                        Button("Change") { editing = p }
                     }
                 }
-                Button("Добавить профиль") {
-                    let p = HarnessProfile(name: "Новый профиль", kind: .custom, command: "", allowedTools: [])
+                Button("Add Profile") {
+                    let p = HarnessProfile(name: "New profile", kind: .custom, command: "", allowedTools: [])
                     runner.profiles.save(p)
                     editing = p
                     tick += 1
@@ -400,24 +400,24 @@ struct ProfileEditor: View {
     }
 
     var body: some View {
-        Section("Профиль «\(profile.name)»") {
-            TextField("Название", text: $profile.name)
-            Picker("Тип", selection: $profile.kind) {
+        Section("Profile “\(profile.name)”") {
+            TextField("Title", text: $profile.name)
+            Picker("Kind", selection: $profile.kind) {
                 ForEach(HarnessKind.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            TextField("Команда", text: $profile.command, prompt: Text("claude / opencode acp / путь"))
-            TextField("Рабочий каталог", text: $profile.workingDirectory, prompt: Text("пусто — отдельная пустая папка"))
-            if profile.kind == .claudeCode { TextField("Модель", text: $profile.model, prompt: Text("по умолчанию")) }
-            Stepper("Таймаут запуска: \(profile.timeoutMinutes) мин", value: $profile.timeoutMinutes, in: 1...120)
-            Stepper("Ждать ответа о разрешении: \(profile.permissionTimeoutSeconds) с", value: $profile.permissionTimeoutSeconds, in: 15...1800, step: 15)
-            Button("Сохранить") { onSave(profile) }
+            TextField("Command", text: $profile.command, prompt: Text("claude / opencode acp / path"))
+            TextField("Working directory", text: $profile.workingDirectory, prompt: Text("empty — a private empty folder"))
+            if profile.kind == .claudeCode { TextField("Model", text: $profile.model, prompt: Text("default")) }
+            Stepper("Run timeout: \(profile.timeoutMinutes) min", value: $profile.timeoutMinutes, in: 1...120)
+            Stepper("Wait for a permission answer: \(profile.permissionTimeoutSeconds) s", value: $profile.permissionTimeoutSeconds, in: 15...1800, step: 15)
+            Button("Save") { onSave(profile) }
         }
-        Section("Разрешено без вопросов") {
+        Section("Allowed without asking") {
             ForEach(profile.allowedTools, id: \.self) { rule in
                 HStack {
                     Text(rule).sFont(.body, design: .monospaced)
                     Spacer()
-                    Button("Отозвать", role: .destructive) {
+                    Button("Revoke", role: .destructive) {
                         profile.allowedTools.removeAll { $0 == rule }
                         onRevoke(rule)
                     }
@@ -425,8 +425,8 @@ struct ProfileEditor: View {
                 }
             }
             HStack {
-                TextField("Правило", text: $newRule, prompt: Text("mcp__youtrack__get_issue, Bash(git status)"))
-                Button("Добавить") {
+                TextField("Rule", text: $newRule, prompt: Text("mcp__youtrack__get_issue, Bash(git status)"))
+                Button("Add") {
                     let r = newRule.trimmingCharacters(in: .whitespaces)
                     guard !r.isEmpty, !profile.allowedTools.contains(r) else { return }
                     profile.allowedTools.append(r)
@@ -435,7 +435,7 @@ struct ProfileEditor: View {
                 }
             }
             if profile.kind == .custom {
-                Text("Произвольная команда не спрашивает разрешений: используются только её собственные настройки.")
+                Text("A custom command never asks for permissions: only its own settings apply.")
                     .sFont(.caption).foregroundStyle(.secondary)
             }
         }
@@ -447,7 +447,7 @@ struct SourceMenu: View {
     let source: LinkSource
 
     var body: some View {
-        Button("Синхронизировать \(source.title)") { runner.sync(source) }
+        Button("Sync \(source.title)") { runner.sync(source) }
             .disabled(![.youtrack, .slack, .gdoc, .gsheet].contains(source))
     }
 }
