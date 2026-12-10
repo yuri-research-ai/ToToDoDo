@@ -390,20 +390,36 @@ enum DueFormat {
 struct SourceChip: View {
     let link: TaskLink
     var compact = false
+    @AppStorage("youtrackBaseURL") private var youtrackBase = ""
+    @LocalState private var askBase = false
+    @LocalState private var baseDraft = ""
 
     /// The link's URL, or one built from Settings for YouTrack issues imported without it.
     var target: URL? {
         if let s = link.url, let u = URL(string: s) { return u }
-        if link.source == .youtrack, let base = UserDefaults.standard.string(forKey: "youtrackBaseURL")?
-            .trimmingCharacters(in: CharacterSet(charactersIn: " /")), !base.isEmpty {
+        let base = youtrackBase.trimmingCharacters(in: CharacterSet(charactersIn: " /"))
+        if link.source == .youtrack, !base.isEmpty {
             return URL(string: "\(base)/issue/\(link.externalID)")
         }
         return nil
     }
 
+    /// "https://x.youtrack.cloud/issue/IS-1" or "x.youtrack.cloud" → "https://x.youtrack.cloud".
+    static func normalizeBase(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = t.range(of: "/issue/") { t = String(t[..<r.lowerBound]) }
+        if !t.isEmpty, !t.contains("://") { t = "https://" + t }
+        return t.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+
     var body: some View {
         Button {
-            if let u = target { NSWorkspace.shared.open(u) }
+            if let u = target {
+                NSWorkspace.shared.open(u)
+            } else if link.source == .youtrack {
+                baseDraft = ""
+                askBase = true
+            }
         } label: {
             HStack(spacing: 3) {
                 SourceIcon(source: link.source)
@@ -416,8 +432,37 @@ struct SourceChip: View {
             .background(Capsule().fill(Color.secondary.opacity(0.12)))
         }
         .buttonStyle(.plain)
-        .help((link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — закрыто в источнике" : ""))
-        .disabled(target == nil)
+        .help(target == nil && link.source == .youtrack ? "Укажите адрес YouTrack, чтобы открывать задачи"
+              : (link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — закрыто в источнике" : ""))
+        .disabled(target == nil && link.source != .youtrack)
+        .popover(isPresented: $askBase, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Адрес YouTrack").font(.headline)
+                Text("Инструменты YouTrack не сообщают адрес сервера. Укажите его один раз — ссылки заработают у всех задач.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                TextField("https://company.youtrack.cloud или ссылка на любую задачу", text: $baseDraft)
+                    .onSubmit(saveBase)
+                HStack {
+                    Spacer()
+                    Button("Отмена") { askBase = false }
+                    Button("Сохранить и открыть", action: saveBase).keyboardShortcut(.defaultAction)
+                        .disabled(URL(string: Self.normalizeBase(baseDraft))?.host == nil)
+                }
+            }
+            .padding(14)
+            .frame(width: 380)
+        }
+    }
+}
+
+extension SourceChip {
+    func saveBase() {
+        let b = Self.normalizeBase(baseDraft)
+        guard URL(string: b)?.host != nil else { return }
+        youtrackBase = b
+        askBase = false
+        Log.shared.info(.ui, "youtrack base set", ["url": .string(b)])
+        if let u = URL(string: "\(b)/issue/\(link.externalID)") { NSWorkspace.shared.open(u) }
     }
 }
 
