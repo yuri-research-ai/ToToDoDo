@@ -80,6 +80,7 @@ struct TaskDetail: View {
                 }
                 Toggle("Today", isOn: Binding(get: { task.today }, set: { model.update(task.id, TaskPatch(today: $0), op: $0 ? "today_on" : "today_off") }))
                 DueRow(task: task)
+                StartRow(task: task)
                 TextField("Project", text: $project).onSubmit(saveProject)
                 TextField("Tags", text: $tags, prompt: Text("space-separated")).onSubmit(saveTags)
             }
@@ -204,6 +205,44 @@ struct DueRow: View {
     func setDue(_ days: Int) {
         let d = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: Date()))
         model.update(task.id, TaskPatch(dueAt: .some(d)), op: "due")
+    }
+}
+
+/// Start date: from that day the task is in Today.
+struct StartRow: View {
+    @EnvironmentObject var model: AppModel
+    let task: TaskItem
+
+    var body: some View {
+        HStack {
+            if let d = task.startAt {
+                DatePicker("Start", selection: Binding(get: { d }, set: { model.update(task.id, TaskPatch(startAt: .some(Calendar.current.startOfDay(for: $0))), op: "start") }),
+                           displayedComponents: .date)
+                Button { model.update(task.id, TaskPatch(startAt: .some(nil)), op: "start_clear") } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+            } else {
+                LabeledContent("Start") {
+                    HStack {
+                        Button("Tomorrow") { set(1) }
+                        Button("Next Monday") { setNextMonday() }
+                        Button("In a week") { set(7) }
+                    }
+                    .buttonStyle(.link)
+                }
+            }
+        }
+        .help("From the start date the task shows up in Today")
+    }
+
+    func set(_ days: Int) {
+        let d = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: Date()))
+        model.update(task.id, TaskPatch(startAt: .some(d)), op: "start")
+    }
+
+    func setNextMonday() {
+        let cal = Calendar.current
+        let d = cal.nextDate(after: Date(), matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)
+        model.update(task.id, TaskPatch(startAt: .some(d.map { cal.startOfDay(for: $0) })), op: "start")
     }
 }
 

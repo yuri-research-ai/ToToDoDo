@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8
+
+- Calendar view (⌥⌘3): month grid with due and start days, a "No date" column; drop a task on a day to set its due date, with ⌥ its start date.
+- Start date: from that day the task is in Today. Set it in the inspector or via MCP (`start`); Upcoming and the morning digest count it.
+- Single-key shortcuts (j/k/x/t/1–4/space) no longer fire while typing in a text field or the notes.
+
 ## 0.4.7
 
 - MCP bridge: after the app restarts (e.g. an update) it sends tools/list_changed and prompts/list_changed, so connected clients pick up new tool fields such as `kind` without reconnecting.

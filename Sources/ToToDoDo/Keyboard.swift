@@ -11,6 +11,8 @@ struct TaskKeyboard: ViewModifier {
         content
             .onKeyPress(characters: CharacterSet(charactersIn: "jkxt1234 "), phases: .down) { press in
                 guard press.modifiers.isEmpty || press.modifiers == .shift else { return .ignored }
+                // Typing in a field or the notes editor: the keys are text, not shortcuts.
+                if NSApp.keyWindow?.firstResponder is NSText { return .ignored }
                 switch press.characters {
                 case "j": step(1)
                 case "k": step(-1)

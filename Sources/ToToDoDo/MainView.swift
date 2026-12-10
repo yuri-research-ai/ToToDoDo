@@ -28,6 +28,7 @@ struct MainView: View {
                     switch model.mode {
                     case .list: TaskListView()
                     case .board: BoardView()
+                    case .calendar: CalendarView()
                     }
                 }
             }
@@ -55,7 +56,7 @@ struct MainView: View {
             ToolbarItemGroup {
                 Picker("View", selection: $model.mode) {
                     ForEach(ListMode.allCases, id: \.self) { m in
-                        Image(systemName: m == .list ? "list.bullet" : "rectangle.split.3x1").tag(m)
+                        Image(systemName: m.icon).tag(m)
                     }
                 }
                 .pickerStyle(.segmented)
@@ -372,11 +373,15 @@ struct TaskRow: View {
     @ViewBuilder var meta: some View {
         let outbox = model.outboxByTask[task.id] ?? []
         let showKind = task.kind == .research && model.sidebar != .kind(.research)
-        let hasMeta = showKind || task.dueAt != nil || task.project != nil || !task.tags.isEmpty || !task.links.isEmpty || task.isFromAgent || !outbox.isEmpty
+        let futureStart = task.startAt.flatMap { task.isOpen && !task.hasStarted() ? $0 : nil }
+        let hasMeta = showKind || futureStart != nil || task.dueAt != nil || task.project != nil || !task.tags.isEmpty || !task.links.isEmpty || task.isFromAgent || !outbox.isEmpty
         if hasMeta {
             HStack(spacing: 8) {
                 if showKind {
                     Label(task.kind.title, systemImage: task.kind.icon).foregroundStyle(.teal)
+                }
+                if let s = futureStart {
+                    Label("starts \(DueFormat.short(s))", systemImage: "play").foregroundStyle(.secondary)
                 }
                 if let d = task.dueAt {
                     Label(DueFormat.short(d), systemImage: "calendar")

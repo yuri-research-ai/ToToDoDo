@@ -60,7 +60,7 @@ final class ReminderScheduler {
             if next <= now { next = cal.date(byAdding: .day, value: 1, to: next)! }
             // Counts as of that morning: flagged + due by then + overdue.
             let endOfThatDay = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: next))!
-            let todayCount = open.filter { $0.today || ($0.dueAt.map { $0 < endOfThatDay } ?? false) }.count
+            let todayCount = open.filter { $0.today || ($0.dueAt.map { $0 < endOfThatDay } ?? false) || ($0.startAt.map { $0 < endOfThatDay } ?? false) }.count
             let overdue = open.filter { ($0.dueAt.map { $0 < cal.startOfDay(for: next) } ?? false) }.count
             let inbox = open.filter { $0.status == .inbox }.count
             var body = "Today: \(todayCount)"

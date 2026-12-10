@@ -44,8 +44,21 @@ enum SidebarItem: Hashable {
 }
 
 enum ListMode: String, CaseIterable {
-    case list, board
-    var title: String { self == .list ? "List" : "Board" }
+    case list, board, calendar
+    var title: String {
+        switch self {
+        case .list: "List"
+        case .board: "Board"
+        case .calendar: "Calendar"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .list: "list.bullet"
+        case .board: "rectangle.split.3x1"
+        case .calendar: "calendar"
+        }
+    }
 }
 
 /// UI state over the store. Every mutation goes through here so it is logged
@@ -134,7 +147,7 @@ final class AppModel: ObservableObject {
         case .today: base = tasks.filter { $0.isInToday(now: now) }
         case .upcoming:
             let end = cal.startOfDay(for: now).addingTimeInterval(86400)
-            base = tasks.filter { $0.isOpen && ($0.dueAt.map { $0 >= end } ?? false) }
+            base = tasks.filter { $0.isOpen && (($0.dueAt.map { $0 >= end } ?? false) || ($0.startAt.map { $0 >= end } ?? false)) }
         case .waiting: base = tasks.filter { $0.status == .waiting }
         case .all: base = tasks.filter(\.isOpen)
         case .done: base = tasks.filter { !$0.isOpen }.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
@@ -149,7 +162,10 @@ final class AppModel: ObservableObject {
             ([t.title, t.notes, t.project ?? ""] + t.tags + t.links.map(\.externalID)).contains { $0.localizedCaseInsensitiveContains(q) }
         }
         if case .done = item { return filtered }
-        if case .upcoming = item { return filtered.sorted { ($0.dueAt ?? .distantFuture, $0.priority) < ($1.dueAt ?? .distantFuture, $1.priority) } }
+        if case .upcoming = item {
+            func next(_ t: TaskItem) -> Date { [t.startAt, t.dueAt].compactMap { $0 }.filter { $0 >= cal.startOfDay(for: now) }.min() ?? .distantFuture }
+            return filtered.sorted { (next($0), $0.priority) < (next($1), $1.priority) }
+        }
         return filtered // already in default order from the store
     }
 
@@ -263,6 +279,14 @@ final class AppModel: ObservableObject {
     func setToday(_ on: Bool, ids: [String]) {
         perform(on ? "today_on" : "today_off", ["count": .int(ids.count)]) { trace in
             try store.updateMany(ids: ids, TaskPatch(today: on), trace: trace)
+        }
+    }
+
+    /// Calendar drops: set the due or the start day.
+    func setDates(ids: [String], due: Date? = nil, start: Date? = nil) {
+        let patch = TaskPatch(dueAt: due.map { .some($0) }, startAt: start.map { .some($0) })
+        perform(start != nil ? "start" : "due", ["count": .int(ids.count)]) { trace in
+            try store.updateMany(ids: ids, patch, trace: trace)
         }
     }
 

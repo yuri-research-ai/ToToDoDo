@@ -103,6 +103,7 @@ enum Encode {
             "priority": .number(Double(t.priority)),
             "today": .bool(t.today),
             "due": DateCodec.day(t.dueAt),
+            "start": DateCodec.day(t.startAt),
             "project": .of(t.project),
             "kind": .string(t.kind.rawValue),
             "tags": .array(t.tags.map(JSONValue.string)),
@@ -206,6 +207,14 @@ enum Args {
         return .some(d)
     }
 
+    /// nil: not given; .some(nil): cleared with null.
+    static func start(_ a: JSONValue) throws -> Date?? {
+        guard let v = a["start"] else { return nil }
+        if v.isNull { return .some(nil) }
+        guard let s = v.string, let d = DateCodec.parse(s) else { throw ToolError("'start' must be YYYY-MM-DD, an ISO-8601 timestamp or null") }
+        return .some(d)
+    }
+
     static func kind(_ a: JSONValue) throws -> TaskKind? {
         guard let v = a["kind"], !v.isNull else { return nil }
         guard let s = v.string, let k = TaskKind(rawValue: s.lowercased()) else { throw ToolError("'kind' must be bau or research") }
@@ -233,6 +242,7 @@ public enum TaskTools {
         "notes": ["type": "string", "description": "Markdown details."],
         "priority": ["type": "integer", "minimum": 0, "maximum": 3, "description": "0 = most urgent (P0) … 3 = someday (P3). Ignored if the user locked the priority."],
         "due": ["type": ["string", "null"], "description": "Due date YYYY-MM-DD (or ISO-8601); null clears."],
+        "start": ["type": ["string", "null"], "description": "Start date YYYY-MM-DD: from that day the task shows in the user's Today; null clears."],
         "project": ["type": ["string", "null"]],
         "tags": ["type": "array", "items": ["type": "string"]],
         "status": ["type": "string", "enum": statusEnum],
@@ -269,7 +279,7 @@ public enum TaskTools {
                                        externalTitle: Args.string(a, "external_title"), externalStatus: Args.string(a, "external_status")) }
         return try store.upsert(link: link, title: Args.string(a, "title"), notes: Args.string(a, "notes"), priority: try Args.priority(a),
                                 dueAt: try Args.due(a), project: Args.project(a), tags: try Args.strings(a, "tags"),
-                                status: try Args.status(a), completedAt: try Args.completedAt(a), kind: try Args.kind(a), actor: ctx.agent, trace: ctx.traceID)
+                                status: try Args.status(a), completedAt: try Args.completedAt(a), kind: try Args.kind(a), startAt: try Args.start(a), actor: ctx.agent, trace: ctx.traceID)
     }
 
     static let upsertFields: [String: JSONValue] = taskFields.merging([
@@ -327,7 +337,7 @@ public enum TaskTools {
                     "status": ["description": "'open' (default), 'all', a status, or an array of statuses.",
                                "anyOf": [["type": "string"], ["type": "array", "items": ["type": "string", "enum": statusEnum]]]],
                     "source": ["type": "string", "enum": sourceEnum],
-                    "today": ["type": "boolean", "description": "Only tasks in the user's Today list (flagged, due today or overdue)."],
+                    "today": ["type": "boolean", "description": "Only tasks in the user's Today list (flagged, started, due today or overdue)."],
                     "overdue": ["type": "boolean"],
                     "text": ["type": "string", "description": "Case-insensitive search in titles, notes, tags and link ids."],
                     "project": ["type": "string"],
@@ -386,7 +396,7 @@ public enum TaskTools {
                 let t = try resolve(a, store)
                 let patch = TaskPatch(title: Args.string(a, "title"), notes: Args.string(a, "notes"), status: try Args.status(a),
                                       priority: try Args.priority(a), today: Args.bool(a, "today"), dueAt: try Args.due(a),
-                                      project: Args.project(a), tags: try Args.strings(a, "tags"), kind: try Args.kind(a))
+                                      project: Args.project(a), tags: try Args.strings(a, "tags"), kind: try Args.kind(a), startAt: try Args.start(a))
                 if patch.isEmpty { throw ToolError("nothing to update") }
                 let r = try store.update(id: t.id, patch, actor: ctx.agent, trace: ctx.traceID)
                 return ["ignored_fields": .array(r.ignored.map(JSONValue.string)), "task": Encode.task(r.task)]

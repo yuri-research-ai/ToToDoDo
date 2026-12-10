@@ -349,3 +349,19 @@ func makeStore(clock: Clock = Clock()) throws -> TaskStore {
         #expect(old.kind == .bau)
     }
 }
+
+@Suite struct StartDateTests {
+    @Test func startPutsTaskInToday() throws {
+        let store = try makeStore()
+        let cal = Calendar.current
+        let now = Date()
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
+        let t = try store.create(TaskItem(title: "later", startAt: tomorrow))
+        #expect(!t.isInToday(now: now))
+        #expect(t.isInToday(now: tomorrow.addingTimeInterval(3600)))
+        _ = try store.update(id: t.id, TaskPatch(startAt: .some(cal.startOfDay(for: now))))
+        #expect(try store.task(id: t.id)!.isInToday(now: now))
+        _ = try store.update(id: t.id, TaskPatch(startAt: .some(nil)))
+        #expect(try store.task(id: t.id)?.startAt == nil)
+    }
+}

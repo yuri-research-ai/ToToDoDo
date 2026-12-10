@@ -245,6 +245,13 @@ public final class TaskStore: @unchecked Sendable {
                 }
                 Log.shared.info(.db, "migrated", ["from": 2, "to": 3])
             }
+            if db.userVersion < 4 {
+                try db.transaction {
+                    try db.exec("ALTER TABLE tasks ADD COLUMN start_at REAL;")
+                    try db.setUserVersion(4)
+                }
+                Log.shared.info(.db, "migrated", ["from": 3, "to": 4])
+            }
         }
     }
 
@@ -270,7 +277,8 @@ public final class TaskStore: @unchecked Sendable {
             completedAt: r["completed_at"].date,
             completedBy: r["completed_by"].string,
             links: links,
-            kind: TaskKind(rawValue: r["kind"].string ?? "") ?? .bau
+            kind: TaskKind(rawValue: r["kind"].string ?? "") ?? .bau,
+            startAt: r["start_at"].date
         )
     }
 
@@ -392,18 +400,18 @@ public final class TaskStore: @unchecked Sendable {
     private func insertRow(_ t: TaskItem) throws {
         try db.run("""
             INSERT INTO tasks (id, title, notes, status, priority, priority_locked, today, due_at, sort_key, project, tags,
-                               created_by, created_at, updated_at, completed_at, completed_by, kind)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                               created_by, created_at, updated_at, completed_at, completed_by, kind, start_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, [t.id, t.title, t.notes, t.status.rawValue, t.priority, t.priorityLocked, t.today, t.dueAt, t.sortKey,
-                  t.project, tagsJSON(t.tags), t.createdBy, t.createdAt, t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue])
+                  t.project, tagsJSON(t.tags), t.createdBy, t.createdAt, t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue, t.startAt])
     }
 
     private func writeRow(_ t: TaskItem) throws {
         try db.run("""
             UPDATE tasks SET title=?, notes=?, status=?, priority=?, priority_locked=?, today=?, due_at=?, sort_key=?, project=?,
-                             tags=?, updated_at=?, completed_at=?, completed_by=?, kind=? WHERE id=?
+                             tags=?, updated_at=?, completed_at=?, completed_by=?, kind=?, start_at=? WHERE id=?
             """, [t.title, t.notes, t.status.rawValue, t.priority, t.priorityLocked, t.today, t.dueAt, t.sortKey, t.project,
-                  tagsJSON(t.tags), t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue, t.id])
+                  tagsJSON(t.tags), t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue, t.startAt, t.id])
     }
 
     private func tagsJSON(_ tags: [String]) -> String {
@@ -495,6 +503,7 @@ public final class TaskStore: @unchecked Sendable {
         if let v = p.project { t.project = v?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
         if let v = p.tags { t.tags = Self.normalizeTags(v) }
         if let v = p.kind { t.kind = v }
+        if let v = p.startAt { t.startAt = v }
         if let v = p.status, v != t.status {
             let wasOpen = t.status.isOpen
             t.status = v
@@ -533,6 +542,7 @@ public final class TaskStore: @unchecked Sendable {
         if before.notes != after.notes { parts.append("notes") }
         if before.status != after.status { parts.append("status: \(after.status.title)") }
         if before.priority != after.priority { parts.append("priority: P\(after.priority)") }
+        if before.startAt != after.startAt { parts.append(after.startAt == nil ? "start cleared" : "start date") }
         if before.kind != after.kind { parts.append("moved to \(after.kind.title)") }
         if before.today != after.today { parts.append(after.today ? "added to Today" : "removed from Today") }
         if before.dueAt != after.dueAt { parts.append("due date") }
@@ -678,12 +688,12 @@ public final class TaskStore: @unchecked Sendable {
 
     /// Idempotent create-or-update keyed by `(source, external_id)`. Without a link it always creates.
     public func upsert(link: LinkDraft?, title: String?, notes: String?, priority: Int?, dueAt: Date??, project: String??, tags: [String]?,
-                       status: TaskStatus?, completedAt: Date? = nil, kind: TaskKind? = nil, actor: String, trace: String? = nil) throws -> UpsertResult {
+                       status: TaskStatus?, completedAt: Date? = nil, kind: TaskKind? = nil, startAt: Date?? = nil, actor: String, trace: String? = nil) throws -> UpsertResult {
         let trace = trace ?? Trace.new()
         return try write("upsert") { () throws -> UpsertResult in
             if let link, let existing = try task(source: link.source, externalID: link.externalID) {
                 let patch = TaskPatch(title: title, notes: notes, status: status, priority: priority, dueAt: dueAt, project: project, tags: tags,
-                                      completedAt: completedAt, kind: kind)
+                                      completedAt: completedAt, kind: kind, startAt: startAt)
                 let r = try update(id: existing.id, patch, actor: actor, trace: trace)
                 // Refresh what the source said about itself.
                 if var l = r.task.links.first(where: { $0.source == link.source && $0.externalID == link.externalID }) {
@@ -702,7 +712,7 @@ public final class TaskStore: @unchecked Sendable {
             let initial = status ?? (actor == Self.userActor ? .todo : .inbox)
             let draft = TaskItem(title: title, notes: notes ?? "", status: initial,
                                  priority: priority ?? 2, dueAt: dueAt ?? nil, project: project ?? nil, tags: tags ?? [],
-                                 completedAt: initial.isOpen ? nil : completedAt, kind: kind ?? .bau)
+                                 completedAt: initial.isOpen ? nil : completedAt, kind: kind ?? .bau, startAt: startAt ?? nil)
             let t = try create(draft, links: link.map { [$0] } ?? [], actor: actor, trace: trace)
             if let link { try touchSource(link.source) }
             return UpsertResult(task: t, created: true, ignored: [])

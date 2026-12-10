@@ -51,6 +51,7 @@ struct CommandPalette: View {
             PaletteItem(id: "connect", title: "Connect AI", subtitle: "", icon: "link", shortcut: "") { openWindow(id: "connect") },
             PaletteItem(id: "list", title: "View: List", subtitle: "", icon: "list.bullet", shortcut: "⌥⌘1") { model.mode = .list },
             PaletteItem(id: "board", title: "View: Board", subtitle: "", icon: "rectangle.split.3x1", shortcut: "⌥⌘2") { model.mode = .board },
+            PaletteItem(id: "calendar", title: "View: Calendar", subtitle: "", icon: "calendar", shortcut: "⌥⌘3") { model.mode = .calendar },
             PaletteItem(id: "undo", title: "Undo last action", subtitle: "", icon: "arrow.uturn.backward", shortcut: "⌘Z") { model.undo() },
         ]
         let places: [SidebarItem] = [.inbox, .today, .upcoming, .waiting, .all, .done] + model.sources.map(SidebarItem.source) + model.projects.map(SidebarItem.project)

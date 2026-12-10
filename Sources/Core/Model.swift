@@ -101,13 +101,16 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
     public var completedBy: String?
     public var links: [TaskLink]
     public var kind: TaskKind
+    /// From this day the task shows up in Today.
+    public var startAt: Date?
 
     public init(id: String = ULID.make(), title: String, notes: String = "", status: TaskStatus = .todo, priority: Int = 2,
                 priorityLocked: Bool = false, today: Bool = false, dueAt: Date? = nil, sortKey: String = FractionalIndex.initial,
                 project: String? = nil, tags: [String] = [], createdBy: String = "user", createdAt: Date = Date(),
                 updatedAt: Date = Date(), completedAt: Date? = nil, completedBy: String? = nil, links: [TaskLink] = [],
-                kind: TaskKind = .bau) {
+                kind: TaskKind = .bau, startAt: Date? = nil) {
         self.kind = kind
+        self.startAt = startAt
         self.id = id
         self.title = title
         self.notes = notes
@@ -148,6 +151,7 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
         completedBy = try c.decodeIfPresent(String.self, forKey: .completedBy)
         links = try c.decode([TaskLink].self, forKey: .links)
         kind = try c.decodeIfPresent(TaskKind.self, forKey: .kind) ?? .bau
+        startAt = try c.decodeIfPresent(Date.self, forKey: .startAt)
     }
 
     public var isOpen: Bool { status.isOpen }
@@ -163,9 +167,15 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
         return calendar.isDate(d, inSameDayAs: now)
     }
 
-    /// Shown in "Today": flagged, due today or overdue.
+    /// The start day has come.
+    public func hasStarted(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard let s = startAt else { return false }
+        return calendar.startOfDay(for: s) <= calendar.startOfDay(for: now)
+    }
+
+    /// Shown in "Today": flagged, started, due today or overdue.
     public func isInToday(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        isOpen && (today || isDueToday(now: now, calendar: calendar) || isOverdue(now: now, calendar: calendar))
+        isOpen && (today || hasStarted(now: now, calendar: calendar) || isDueToday(now: now, calendar: calendar) || isOverdue(now: now, calendar: calendar))
     }
 }
 
@@ -184,11 +194,13 @@ public struct TaskPatch: Sendable, Equatable {
     /// When the task was finished (e.g. the resolve time in the source). Only used for done/dropped tasks.
     public var completedAt: Date?
     public var kind: TaskKind?
+    public var startAt: Date??
 
     public init(title: String? = nil, notes: String? = nil, status: TaskStatus? = nil, priority: Int? = nil,
                 priorityLocked: Bool? = nil, today: Bool? = nil, dueAt: Date?? = nil, sortKey: String? = nil,
-                project: String?? = nil, tags: [String]? = nil, completedAt: Date? = nil, kind: TaskKind? = nil) {
+                project: String?? = nil, tags: [String]? = nil, completedAt: Date? = nil, kind: TaskKind? = nil, startAt: Date?? = nil) {
         self.kind = kind
+        self.startAt = startAt
         self.title = title
         self.notes = notes
         self.status = status

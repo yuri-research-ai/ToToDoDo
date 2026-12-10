@@ -232,6 +232,7 @@ struct AppCommands: Commands {
             Divider()
             Button("List") { model.mode = .list }.keyboardShortcut("1", modifiers: [.command, .option])
             Button("Board") { model.mode = .board }.keyboardShortcut("2", modifiers: [.command, .option])
+            Button("Calendar") { model.mode = .calendar }.keyboardShortcut("3", modifiers: [.command, .option])
         }
     }
 }
