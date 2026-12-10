@@ -35,7 +35,7 @@ public enum AgentPrompts {
 
         1. With the YouTrack tools, find the current user, then search issues: `for: me #Unresolved` (all projects). \
         Fetch all pages.
-        2. For each issue call `upsert_task` with:
+        2. For each issue upsert a task — use `upsert_tasks` with up to 50 issues per call — with:
            - `source`: `youtrack`, `external_id`: the issue id (e.g. `ABC-123`), `url`: the issue URL,
            - `external_title`: the summary, `external_status`: the State field,
            - `title`: the summary (shortened if very long), `notes`: one or two lines of context (project, state, due field if any),
@@ -61,7 +61,7 @@ public enum AgentPrompts {
         messages they saved/bookmarked if the tools allow it.
         2. Keep only messages that ask the user to do something (review, answer, decide, send, fix) and are not already answered \
         by the user in the thread.
-        3. For each kept message call `upsert_task` with `source: slack`, `external_id`: `<channel id>/<message ts>`, `url`: the \
+        3. For each kept message upsert a task (`upsert_tasks` for several at once) with `source: slack`, `external_id`: `<channel id>/<message ts>`, `url`: the \
         message permalink, `external_title`: the first 80 characters of the message, `title`: the request in your own words \
         (verb first), `notes`: author, channel and the quoted message.
         4. Do not call `sync_report` for Slack (there is no complete list of open requests).
@@ -83,7 +83,7 @@ public enum AgentPrompts {
 
         1. With the Google Drive tools, find documents and spreadsheets with open comments or action items assigned to the user \
         (or that mention them) modified in the last 14 days.
-        2. For each open comment/action item call `upsert_task` with `source`: `gdoc` or `gsheet`, `external_id`: \
+        2. For each open comment/action item upsert a task (`upsert_tasks` for several at once) with `source`: `gdoc` or `gsheet`, `external_id`: \
         `<file id>/<comment id>` (or `<file id>` for the whole file), `url`: a link to the comment or file, `external_title`: the \
         document title, `title`: what has to be done, `notes`: the comment text and author.
         3. Call `sync_report` for `gdoc` and for `gsheet` with the complete lists of still-open ids found in step 2, only if you \

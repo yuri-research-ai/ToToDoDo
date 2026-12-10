@@ -247,6 +247,25 @@ public enum TaskTools {
         throw ToolError("pass 'id', or 'source' with 'external_id'")
     }
 
+    static func upsertOne(_ a: JSONValue, store: TaskStore, ctx: RequestContext) throws -> UpsertResult {
+        let src = try Args.source(a)
+        let ext = Args.string(a, "external_id")
+        if (src == nil) != (ext == nil) { throw ToolError("pass both 'source' and 'external_id', or neither") }
+        let link = src.map { LinkDraft(source: $0, externalID: ext!, url: Args.string(a, "url"),
+                                       externalTitle: Args.string(a, "external_title"), externalStatus: Args.string(a, "external_status")) }
+        return try store.upsert(link: link, title: Args.string(a, "title"), notes: Args.string(a, "notes"), priority: try Args.priority(a),
+                                dueAt: try Args.due(a), project: Args.project(a), tags: try Args.strings(a, "tags"),
+                                status: try Args.status(a), actor: ctx.agent, trace: ctx.traceID)
+    }
+
+    static let upsertFields: [String: JSONValue] = taskFields.merging([
+        "source": ["type": "string", "enum": sourceEnum],
+        "external_id": ["type": "string", "description": "Stable id in the source: YouTrack issue id (ABC-12), Slack 'channel/ts', Google doc id, GitHub 'owner/repo#n'."],
+        "url": ["type": "string"],
+        "external_title": ["type": "string", "description": "Title as shown in the source."],
+        "external_status": ["type": "string", "description": "Status as shown in the source."],
+    ]) { $1 }
+
     public static func all(store: TaskStore) -> [MCPTool] {
         [
             MCPTool(
@@ -256,23 +275,35 @@ public enum TaskTools {
                 creates duplicates. Without source/external_id a new task is always created. New tasks from agents land in the user's Inbox. \
                 Use this for every item you import from YouTrack, Slack, Google Docs/Sheets, GitHub, etc.
                 """ + dataNote,
-                inputSchema: obj(taskFields.merging([
-                    "source": ["type": "string", "enum": sourceEnum],
-                    "external_id": ["type": "string", "description": "Stable id in the source: YouTrack issue id (ABC-12), Slack 'channel/ts', Google doc id, GitHub 'owner/repo#n'."],
-                    "url": ["type": "string"],
-                    "external_title": ["type": "string", "description": "Title as shown in the source."],
-                    "external_status": ["type": "string", "description": "Status as shown in the source."],
-                ]) { $1 })
+                inputSchema: obj(upsertFields)
             ) { a, ctx in
-                let src = try Args.source(a)
-                let ext = Args.string(a, "external_id")
-                if (src == nil) != (ext == nil) { throw ToolError("pass both 'source' and 'external_id', or neither") }
-                let link = src.map { LinkDraft(source: $0, externalID: ext!, url: Args.string(a, "url"),
-                                               externalTitle: Args.string(a, "external_title"), externalStatus: Args.string(a, "external_status")) }
-                let r = try store.upsert(link: link, title: Args.string(a, "title"), notes: Args.string(a, "notes"), priority: try Args.priority(a),
-                                         dueAt: try Args.due(a), project: Args.project(a), tags: try Args.strings(a, "tags"),
-                                         status: try Args.status(a), actor: ctx.agent, trace: ctx.traceID)
+                let r = try upsertOne(a, store: store, ctx: ctx)
                 return ["created": .bool(r.created), "ignored_fields": .array(r.ignored.map(JSONValue.string)), "task": Encode.task(r.task)]
+            },
+            MCPTool(
+                name: "upsert_tasks",
+                description: """
+                Batch form of upsert_task: up to 100 items in one call, same fields and rules per item. Prefer this when importing \
+                many items from a source. Each item succeeds or fails on its own; the result lists them in order.
+                """ + dataNote,
+                inputSchema: obj(["items": ["type": "array", "maxItems": 100, "items": obj(upsertFields)]], required: ["items"])
+            ) { a, ctx in
+                guard let items = a["items"]?.array else { throw ToolError("'items' must be an array") }
+                guard items.count <= 100 else { throw ToolError("at most 100 items per call") }
+                var out: [JSONValue] = []
+                var created = 0, updated = 0, failed = 0
+                for item in items {
+                    do {
+                        let r = try upsertOne(item, store: store, ctx: ctx)
+                        if r.created { created += 1 } else { updated += 1 }
+                        out.append(["ok": true, "created": .bool(r.created), "id": .string(r.task.id), "external_id": .of(item["external_id"]?.string),
+                                    "ignored_fields": .array(r.ignored.map(JSONValue.string))])
+                    } catch {
+                        failed += 1
+                        out.append(["ok": false, "external_id": .of(item["external_id"]?.string), "error": .string("\(error)")])
+                    }
+                }
+                return ["created": .number(Double(created)), "updated": .number(Double(updated)), "failed": .number(Double(failed)), "results": .array(out)]
             },
             MCPTool(
                 name: "list_tasks",

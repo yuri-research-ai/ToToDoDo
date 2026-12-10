@@ -5,7 +5,7 @@
 Goal: every open YouTrack issue assigned to the current user is a task in ToToDoDo, linked by issue id.
 
 1. With the YouTrack tools, find the current user, then search issues: `for: me #Unresolved` (all projects). Fetch all pages.
-2. For each issue call `upsert_task` with:
+2. For each issue upsert a task — use `upsert_tasks` with up to 50 issues per call — with:
    - `source`: `youtrack`, `external_id`: the issue id (e.g. `ABC-123`), `url`: the issue URL,
    - `external_title`: the summary, `external_status`: the State field,
    - `title`: the summary (shortened if very long), `notes`: one or two lines of context (project, state, due field if any),

@@ -165,9 +165,17 @@ public final class AgentRunner: ObservableObject {
         case .github, .other: prompts = []
         case nil: prompts = [AgentPrompts.syncYouTrack, AgentPrompts.syncSlack, AgentPrompts.syncGoogle]
         }
-        for pr in prompts where !queue.contains(where: { $0.title == pr.title }) {
-            enqueue(RunRequest(profileID: p.id, trigger: trigger, title: pr.title, prompt: pr.text))
+        for pr in prompts where !queue.contains(where: { $0.title == pr.title }) && current?.request.title != pr.title {
+            enqueue(RunRequest(profileID: p.id, trigger: trigger, title: pr.title, prompt: pr.text + Self.sourceContext(for: pr.name)))
         }
+    }
+
+    /// Facts the tools cannot tell the agent, from Settings.
+    public nonisolated static func sourceContext(for prompt: String, defaults: UserDefaults = .standard) -> String {
+        if prompt == "sync-youtrack", let base = defaults.string(forKey: "youtrackBaseURL")?.trimmingCharacters(in: CharacterSet(charactersIn: " /")), !base.isEmpty {
+            return "\n\nYouTrack web address: \(base). Issue URL = \(base)/issue/<id> — use it for `url` when the tools return none.\n"
+        }
+        return ""
     }
 
     /// "Поручить агенту": the task's text and links become the assignment.

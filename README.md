@@ -50,6 +50,30 @@ scripts/build-app.sh      # build/ToToDoDo.app, DMG и zip
 
 Релиз — см. `.claude/skills/totododo-release/SKILL.md`.
 
+## Агент
+
+Приложение само запускает агента (Claude Code, opencode через ACP или любую команду):
+
+- после закрытия/переоткрытия задачи со ссылкой — через ~30 с (окно «Отменить») агент закрывает объект в источнике;
+- по кнопке «Синхронизировать» и по расписанию (Настройки → Агент) — импорт из YouTrack, Slack, Google;
+- по «Поручить агенту» на задаче.
+
+Окно «Агент» показывает шаги в реальном времени. Всё, что не входит в список разрешённых
+инструментов профиля, агент спрашивает карточкой («Разрешить раз», «Всегда разрешать»,
+«Запретить»; без ответа — отказ). Для Claude Code режим разрешений принудительно `default`, а
+пользовательские хуки отключены, чтобы `defaultMode: auto` или хук не отвечали за вас;
+MCP-серверы из пользовательских настроек остаются доступны.
+
+Задания агенту — в `integrations/` (генерируются из `Sources/MCPServer/Prompts.swift`:
+`swift run ToToDoDo export-prompts integrations`).
+
+Живые тесты с настоящим `claude`/`opencode` (тратят токены):
+
+```bash
+swift build && TOTODODO_LIVE=1 scripts/test.sh --filter 'LiveClaude|LiveACP'
+TOTODODO_LIVE_SYNC=youtrack scripts/test.sh --filter LiveSync   # только чтение, во временную базу
+```
+
 ## Логи
 
 `~/Library/Logs/ToToDoDo/app.jsonl` и `agent-runs/<id>.jsonl`. Настройки → Диагностика.

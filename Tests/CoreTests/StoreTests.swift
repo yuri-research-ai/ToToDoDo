@@ -90,6 +90,7 @@ func makeStore(clock: Clock = Clock()) throws -> TaskStore {
 
     @Test func persistsAcrossReopen() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("tt-\(UUID().uuidString).sqlite").path
+        defer { for s in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + s) } }
         let id: String
         do {
             let s = try TaskStore(path: path)

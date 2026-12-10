@@ -6,7 +6,7 @@ Goal: requests addressed to the user in Slack during the last 3 days become task
 
 1. With the Slack tools, find messages from the last 3 days that mention the user or are direct messages to them, plus messages they saved/bookmarked if the tools allow it.
 2. Keep only messages that ask the user to do something (review, answer, decide, send, fix) and are not already answered by the user in the thread.
-3. For each kept message call `upsert_task` with `source: slack`, `external_id`: `<channel id>/<message ts>`, `url`: the message permalink, `external_title`: the first 80 characters of the message, `title`: the request in your own words (verb first), `notes`: author, channel and the quoted message.
+3. For each kept message upsert a task (`upsert_tasks` for several at once) with `source: slack`, `external_id`: `<channel id>/<message ts>`, `url`: the message permalink, `external_title`: the first 80 characters of the message, `title`: the request in your own words (verb first), `notes`: author, channel and the quoted message.
 4. Do not call `sync_report` for Slack (there is no complete list of open requests).
 5. For outbox items with source `slack`: action `close` means "react with ✅ to the message if the tools allow it, otherwise just acknowledge" — `ack_outbox` with success true and do not post messages.
 

@@ -320,6 +320,8 @@ struct AgentMenuItems: View {
 
 struct AgentSettings: View {
     @EnvironmentObject var runner: AgentRunner
+    @EnvironmentObject var scheduler: SyncScheduler
+    @AppStorage("youtrackBaseURL") private var youtrackBase = ""
     @LocalState private var editing: HarnessProfile?
     @LocalState private var tick = 0
 
@@ -334,6 +336,22 @@ struct AgentSettings: View {
                 Toggle("Запускать агента после действий в списке", isOn: $runner.autoProcessOutbox)
                 Text("Закрытие задачи со ссылкой ставит «закрыть в источнике»; агент запускается через ~30 с, пока работает «Отменить».")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Синхронизация по расписанию") {
+                ForEach(SyncScheduler.sources, id: \.0) { s, title in
+                    HStack {
+                        Picker(title, selection: Binding(get: { scheduler.interval(s) }, set: { scheduler.setInterval(s, minutes: $0) })) {
+                            ForEach(SyncScheduler.choices, id: \.self) { m in
+                                Text(m == 0 ? "выкл" : m < 60 ? "каждые \(m) мин" : "каждые \(m / 60) ч").tag(m)
+                            }
+                        }
+                        if let d = scheduler.lastRun(s) {
+                            Text(d.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Text("Каждый запуск тратит токены. Задания: integrations/sync-*.md.").font(.caption).foregroundStyle(.secondary)
+                TextField("Адрес YouTrack", text: $youtrackBase, prompt: Text("https://company.youtrack.cloud"))
             }
             if let p = editing {
                 ProfileEditor(profile: p) { saved in
@@ -421,5 +439,15 @@ struct ProfileEditor: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+struct SourceMenu: View {
+    @EnvironmentObject var runner: AgentRunner
+    let source: LinkSource
+
+    var body: some View {
+        Button("Синхронизировать \(source.title)") { runner.sync(source) }
+            .disabled(![.youtrack, .slack, .gdoc, .gsheet].contains(source))
     }
 }

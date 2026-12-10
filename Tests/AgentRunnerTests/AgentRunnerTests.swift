@@ -269,3 +269,42 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(e["PATH"]?.contains(".local/bin") == true)
     }
 }
+
+@MainActor
+@Suite struct SchedulerTests {
+    @Test func intervalsAndDedup() throws {
+        let dir = tempDir()
+        setenv("TOTODODO_DATA_DIR", dir.path, 1)
+        let ps = ProfileStore(url: dir.appendingPathComponent("p.json"))
+        // A profile whose runs block, so queued items stay visible.
+        let script = dir.appendingPathComponent("wait.sh")
+        try "#!/bin/sh\nsleep 5\n".write(to: script, atomically: true, encoding: .utf8)
+        chmod(script.path, 0o755)
+        ps.save(HarnessProfile(id: "w", name: "w", kind: .custom, command: script.path, allowedTools: []))
+        let runner = AgentRunner(store: try TaskStore.inMemory(), profiles: ps, bridgeExecutable: "/usr/bin/true")
+        runner.defaultProfileID = "w"
+        let defaults = UserDefaults(suiteName: "tt-sched-\(UUID().uuidString)")!
+        let sched = SyncScheduler(runner: runner, defaults: defaults)
+        var t = Date(timeIntervalSince1970: 1_800_000_000)
+        sched.now = { t }
+        #expect(sched.tick().isEmpty, "all off by default")
+        sched.setInterval(.youtrack, minutes: 60)
+        #expect(sched.tick() == [.youtrack])
+        #expect(sched.tick().isEmpty, "not again within the interval")
+        t = t.addingTimeInterval(61 * 60)
+        #expect(sched.tick() == [.youtrack])
+        // The second sync is queued behind the first one, not duplicated.
+        #expect(runner.queue.filter { $0.title == "Sync YouTrack" }.count <= 1)
+        runner.stop()
+    }
+}
+
+@Suite struct SourceContextTests {
+    @Test func youtrackBase() {
+        let d = UserDefaults(suiteName: "tt-ctx-\(UUID().uuidString)")!
+        #expect(AgentRunner.sourceContext(for: "sync-youtrack", defaults: d).isEmpty)
+        d.set("https://x.youtrack.cloud/", forKey: "youtrackBaseURL")
+        #expect(AgentRunner.sourceContext(for: "sync-youtrack", defaults: d).contains("https://x.youtrack.cloud/issue/<id>"))
+        #expect(AgentRunner.sourceContext(for: "sync-slack", defaults: d).isEmpty)
+    }
+}

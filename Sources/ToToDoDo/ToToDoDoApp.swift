@@ -16,6 +16,7 @@ final class AppEnvironment {
     let mcpError: String?
     let profiles: ProfileStore
     let runner: AgentRunner
+    let scheduler: SyncScheduler
     /// Tasks added by agents since the last notification, by agent name.
     private var agentAdded: [String: Int] = [:]
     private var agentAddedTimer: Timer?
@@ -39,6 +40,7 @@ final class AppEnvironment {
         profiles = ProfileStore(url: AppPaths.dataDirectory.appendingPathComponent("profiles.json"))
         runner = AgentRunner(store: store, profiles: profiles,
                              bridgeExecutable: Bundle.main.executablePath ?? CommandLine.arguments[0])
+        scheduler = SyncScheduler(runner: runner)
         do {
             let token = try MCPToken.loadOrCreate(at: AppPaths.tokenURL)
             let server = MCPServer(store: store, token: token, version: version)
@@ -63,6 +65,7 @@ final class AppEnvironment {
         updates.isAgentBusy = { runner.isBusy || runner.isWaitingForPermission }
         // Pending outbox from a previous session.
         runner.outboxChanged()
+        scheduler.start()
 
         let n = Notifier.shared
         n.setUp()
@@ -130,6 +133,7 @@ struct ToToDoDoApp: App {
     @StateObject private var model = AppEnvironment.shared.model
     @StateObject private var updates = AppEnvironment.shared.updates
     @StateObject private var runner = AppEnvironment.shared.runner
+    @StateObject private var scheduler = AppEnvironment.shared.scheduler
 
     var body: some Scene {
         Window("ToToDoDo", id: "main") {
@@ -170,6 +174,7 @@ struct ToToDoDoApp: App {
                 .environmentObject(model)
                 .environmentObject(updates)
                 .environmentObject(runner)
+                .environmentObject(scheduler)
         }
     }
 }

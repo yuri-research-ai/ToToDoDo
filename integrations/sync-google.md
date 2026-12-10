@@ -5,7 +5,7 @@
 Goal: open comments and action items assigned to the user in Google Docs and Sheets are tasks.
 
 1. With the Google Drive tools, find documents and spreadsheets with open comments or action items assigned to the user (or that mention them) modified in the last 14 days.
-2. For each open comment/action item call `upsert_task` with `source`: `gdoc` or `gsheet`, `external_id`: `<file id>/<comment id>` (or `<file id>` for the whole file), `url`: a link to the comment or file, `external_title`: the document title, `title`: what has to be done, `notes`: the comment text and author.
+2. For each open comment/action item upsert a task (`upsert_tasks` for several at once) with `source`: `gdoc` or `gsheet`, `external_id`: `<file id>/<comment id>` (or `<file id>` for the whole file), `url`: a link to the comment or file, `external_title`: the document title, `title`: what has to be done, `notes`: the comment text and author.
 3. Call `sync_report` for `gdoc` and for `gsheet` with the complete lists of still-open ids found in step 2, only if you could see all of them; otherwise skip sync_report.
 4. For outbox `close` items of these sources: resolve the comment if the tools allow it, otherwise `ack_outbox` with success false and error "cannot resolve comments with the available tools".
 

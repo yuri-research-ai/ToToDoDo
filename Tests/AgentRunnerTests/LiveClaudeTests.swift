@@ -42,7 +42,7 @@ struct LiveClaudeTests {
 
     func waitIdle(_ r: AgentRunner) async throws {
         try await Task.sleep(nanoseconds: 200_000_000)
-        let deadline = Date().addingTimeInterval(300)
+        let deadline = Date().addingTimeInterval(720)
         while (r.isBusy || !r.queue.isEmpty), Date() < deadline { try await Task.sleep(nanoseconds: 200_000_000) }
     }
 
@@ -118,5 +118,50 @@ struct LiveACPTests {
         print("LIVE acp:", rec.status, rec.error ?? "", "\n", rec.logTail, "\nasked:", seen.requests.map(\.tool))
         #expect(try store.tasks().contains { $0.title == "acp-ok" })
         #expect(rec.status == .succeeded)
+    }
+}
+
+/// Real sync recipes against the user's sources, read-only, into a temp store.
+/// `TOTODODO_LIVE_SYNC=youtrack|slack scripts/test.sh --filter LiveSync`
+@MainActor
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["TOTODODO_LIVE_SYNC"] != nil), .serialized)
+struct LiveSyncTests {
+    static func readOnly(_ tool: String) -> Bool {
+        let t = tool.lowercased()
+        if t.contains("raw_query") || t.contains("execute") || t.contains("update") || t.contains("create") || t.contains("delete")
+            || t.contains("add_") || t.contains("send") || t.contains("post") || t.contains("react") { return false }
+        return ["get_", "search", "list_", "read_", "find", "current_user", "resolve_user", "toolsearch"].contains { t.contains($0) }
+    }
+
+    @Test func syncTwiceNoDuplicates() async throws {
+        let which = ProcessInfo.processInfo.environment["TOTODODO_LIVE_SYNC"] ?? "youtrack"
+        let source: LinkSource = which == "slack" ? .slack : .youtrack
+        let base = LiveClaudeTests()
+        let (runner, store, server, _) = try base.setUp(answer: .deny)
+        defer { server.stop() }
+        var p = runner.profiles.get("claude")!
+        p.timeoutMinutes = 12
+        runner.profiles.save(p)
+        final class Log2: @unchecked Sendable { var allowed: [String] = []; var denied: [String] = [] }
+        let log = Log2()
+        runner.onPermissionRequest = { req in
+            if Self.readOnly(req.tool) { log.allowed.append(req.tool); runner.broker.answer(req.id, .allowOnce) }
+            else { log.denied.append(req.tool); runner.broker.answer(req.id, .deny) }
+        }
+        var counts: [Int] = []
+        for round in 1...2 {
+            runner.sync(source)
+            try await base.waitIdle(runner)
+            let rec = try #require(runner.history.first)
+            let n = try store.tasks(TaskFilter(statuses: nil, source: source)).count
+            counts.append(n)
+            print("LIVE sync \(which) round \(round):", rec.status, rec.error ?? "", "tasks:", n, String(format: "%.0fs", rec.duration ?? 0))
+            print(rec.logTail.split(separator: "\n").suffix(4).joined(separator: "\n"))
+        }
+        print("allowed:", Set(log.allowed).sorted(), "denied:", Set(log.denied).sorted())
+        let ids = try store.tasks(TaskFilter(statuses: nil, source: source)).flatMap { $0.links.filter { $0.source == source }.map(\.externalID) }
+        #expect(Set(ids).count == ids.count, "one task per external id")
+        #expect(counts[0] == counts[1] || counts[1] - counts[0] <= 1, "second run adds no duplicates")
+        print("SAMPLE:", try store.tasks(TaskFilter(statuses: nil, source: source, limit: 5)).map { "\($0.title) [\($0.links.first?.externalID ?? "")]" })
     }
 }

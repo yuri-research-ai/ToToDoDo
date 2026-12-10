@@ -35,7 +35,7 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
 
         let tools = try await rpc(s, "tools/list")
         let names = tools["result"]?["tools"]?.array?.compactMap { $0["name"]?.string } ?? []
-        #expect(Set(names) == ["upsert_task", "list_tasks", "get_task", "update_task", "complete_task", "add_link", "remove_link",
+        #expect(Set(names) == ["upsert_task", "upsert_tasks", "list_tasks", "get_task", "update_task", "complete_task", "add_link", "remove_link",
                                "sync_report", "list_outbox", "claim_outbox", "ack_outbox"])
         #expect(!names.contains { $0.contains("delete") })
 
@@ -215,5 +215,26 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
             let text = try String(contentsOf: url, encoding: .utf8)
             #expect(text.contains(p.text), "integrations/\(p.name).md is stale: run `swift run ToToDoDo export-prompts integrations`")
         }
+    }
+}
+
+@Suite struct BatchUpsertTests {
+    @Test func batchIsIdempotentAndPerItem() async throws {
+        let store = try TaskStore.inMemory()
+        let s = MCPServer(store: store, token: testToken)
+        let items: JSONValue = ["items": [
+            ["source": "youtrack", "external_id": "A-1", "title": "one"],
+            ["source": "youtrack", "external_id": "A-2", "title": "two"],
+            ["source": "youtrack", "title": "broken: no external_id"],
+        ]]
+        let (r1, e1) = try await call(s, "upsert_tasks", items)
+        #expect(!e1)
+        #expect(r1["created"]?.int == 2)
+        #expect(r1["failed"]?.int == 1)
+        #expect(r1["results"]?.array?[2]["ok"]?.bool == false)
+        let (r2, _) = try await call(s, "upsert_tasks", items)
+        #expect(r2["created"]?.int == 0)
+        #expect(r2["updated"]?.int == 2)
+        #expect(try store.tasks().count == 2)
     }
 }

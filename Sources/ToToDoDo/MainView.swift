@@ -101,6 +101,7 @@ struct SidebarView: View {
                 Section("Источники") {
                     ForEach(model.sources, id: \.self) { s in
                         SidebarRow(item: .source(s), subtitle: model.syncTimes[s].map { "обновлено \(relative($0))" })
+                            .contextMenu { SourceMenu(source: s) }
                     }
                 }
             }
@@ -388,9 +389,19 @@ struct SourceChip: View {
     let link: TaskLink
     var compact = false
 
+    /// The link's URL, or one built from Settings for YouTrack issues imported without it.
+    var target: URL? {
+        if let s = link.url, let u = URL(string: s) { return u }
+        if link.source == .youtrack, let base = UserDefaults.standard.string(forKey: "youtrackBaseURL")?
+            .trimmingCharacters(in: CharacterSet(charactersIn: " /")), !base.isEmpty {
+            return URL(string: "\(base)/issue/\(link.externalID)")
+        }
+        return nil
+    }
+
     var body: some View {
         Button {
-            if let s = link.url, let u = URL(string: s) { NSWorkspace.shared.open(u) }
+            if let u = target { NSWorkspace.shared.open(u) }
         } label: {
             HStack(spacing: 3) {
                 SourceIcon(source: link.source)
@@ -404,7 +415,7 @@ struct SourceChip: View {
         }
         .buttonStyle(.plain)
         .help((link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — закрыто в источнике" : ""))
-        .disabled(link.url == nil)
+        .disabled(target == nil)
     }
 }
 
