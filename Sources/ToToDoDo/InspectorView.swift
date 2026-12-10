@@ -53,7 +53,7 @@ struct TaskDetail: View {
         Form {
             Section {
                 TextField("Название", text: $title, axis: .vertical)
-                    .font(.title3.weight(.semibold))
+                    .sFont(.title3, weight: .semibold)
                     .onSubmit(saveTitle)
                     .onChange(of: title) { _, _ in }
                 HStack {
@@ -67,7 +67,7 @@ struct TaskDetail: View {
                 if task.priorityLocked {
                     LabeledContent("") {
                         Button("Разрешить агенту менять приоритет") { model.update(task.id, TaskPatch(priorityLocked: false), op: "unlock_priority") }
-                            .buttonStyle(.link).font(.caption)
+                            .buttonStyle(.link).sFont(.caption)
                     }
                 }
                 Toggle("Сегодня", isOn: Binding(get: { task.today }, set: { model.update(task.id, TaskPatch(today: $0), op: $0 ? "today_on" : "today_off") }))
@@ -78,7 +78,7 @@ struct TaskDetail: View {
 
             Section("Заметки") {
                 TextEditor(text: $notes)
-                    .font(.body)
+                    .sFont(.body)
                     .frame(minHeight: 120)
                     .scrollContentBackground(.hidden)
             }
@@ -103,12 +103,12 @@ struct TaskDetail: View {
                         VStack(alignment: .leading) {
                             Text(e.summary.isEmpty ? e.kind : e.summary).strikethrough(e.undone)
                             Text("\(e.actor) · \(e.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .sFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
                 LabeledContent("Создана", value: "\(task.createdBy), \(task.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption)
+                    .sFont(.caption)
             }
         }
         .formStyle(.grouped)
@@ -215,15 +215,15 @@ struct LinkRow: View {
             }
             if let c = link.closedInSourceAt {
                 Text("Закрыто в \(link.source.title) \(c.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.caption).foregroundStyle(.green)
+                    .sFont(.caption).foregroundStyle(.green)
             }
             ForEach(outbox.filter { $0.state != .done }) { o in
                 HStack {
-                    OutboxBadge(items: [o]).font(.caption)
-                    if let e = o.error { Text(e).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                    OutboxBadge(items: [o]).sFont(.caption)
+                    if let e = o.error { Text(e).sFont(.caption).foregroundStyle(.secondary).lineLimit(2) }
                     Spacer()
                     if o.state == .failed {
-                        Button("Повторить") { model.retryOutbox(o) }.buttonStyle(.link).font(.caption)
+                        Button("Повторить") { model.retryOutbox(o) }.buttonStyle(.link).sFont(.caption)
                     }
                 }
             }

@@ -22,9 +22,13 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             Group {
-                switch model.mode {
-                case .list: TaskListView()
-                case .board: BoardView()
+                if model.sidebar == .materials {
+                    MaterialsView()
+                } else {
+                    switch model.mode {
+                    case .list: TaskListView()
+                    case .board: BoardView()
+                    }
                 }
             }
             // Banners belong to the content column: on the split view they would
@@ -37,7 +41,7 @@ struct MainView: View {
                     }
                 }
             }
-            .inspector(isPresented: $model.showInspector) {
+            .inspector(isPresented: Binding(get: { model.showInspector && model.sidebar != .materials }, set: { model.showInspector = $0 })) {
                 InspectorView()
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 480)
             }
@@ -80,7 +84,7 @@ struct Banner: View {
                 Button(action: close) { Image(systemName: "xmark") }.buttonStyle(.borderless)
             }
         }
-        .font(.callout)
+        .sFont(.callout)
         .padding(.horizontal, 12).padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(tint.opacity(0.10))
@@ -98,6 +102,9 @@ struct SidebarView: View {
                 ForEach([SidebarItem.inbox, .today, .upcoming, .waiting, .all, .done], id: \.self) { item in
                     SidebarRow(item: item)
                 }
+            }
+            Section {
+                SidebarRow(item: .materials)
             }
             if !model.sources.isEmpty {
                 Section("Источники") {
@@ -137,7 +144,7 @@ struct SidebarRow: View {
             Label {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(item.title)
-                    if let subtitle { Text(subtitle).font(.caption2).foregroundStyle(.secondary) }
+                    if let subtitle { Text(subtitle).sFont(.caption2).foregroundStyle(.secondary) }
                 }
             } icon: {
                 Image(systemName: item.icon).foregroundStyle(item == .today ? .yellow : .accentColor)
@@ -148,7 +155,7 @@ struct SidebarRow: View {
                     .help("В «Сегодня» больше \(model.todayLimit) задач")
             }
             if n > 0, item != .done {
-                Text("\(n)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                Text("\(n)").sFont(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
         }
         .tag(item)
@@ -156,6 +163,11 @@ struct SidebarRow: View {
         .background(RoundedRectangle(cornerRadius: 5).fill(targeted ? Color.accentColor.opacity(0.25) : .clear))
         .dropDestination(for: String.self) { items, _ in
             let ids = items.compactMap(TaskDrag.ids).flatMap { $0 }
+            if item == .materials {
+                let texts = items.filter { TaskDrag.ids($0) == nil }
+                texts.forEach { model.addMaterial(title: nil, body: $0, hint: "") }
+                return !texts.isEmpty
+            }
             guard !ids.isEmpty else { return false }
             switch item {
             case .today: model.setToday(true, ids: ids)
@@ -253,7 +265,7 @@ struct PriorityHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(PriorityStyle.color(priority)).frame(width: 8, height: 8)
-            Text("P\(priority)").font(.headline)
+            Text("P\(priority)").sFont(.headline)
             Text(PriorityStyle.name(priority)).foregroundStyle(.secondary)
             Spacer()
             Text("\(count)").foregroundStyle(.secondary).monospacedDigit()
@@ -318,7 +330,7 @@ struct TaskRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Button { model.toggleDone(task.id) } label: {
                 Image(systemName: task.isOpen ? "circle" : "checkmark.circle.fill")
-                    .font(.system(size: 15))
+                    .sFont(size: 15)
                     .foregroundStyle(task.isOpen ? PriorityStyle.color(task.priority) : .green)
                     .symbolEffect(.bounce, value: model.justCompleted.contains(task.id))
             }
@@ -334,7 +346,7 @@ struct TaskRow: View {
             }
             Spacer(minLength: 0)
             if task.today, task.isOpen {
-                Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
+                Image(systemName: "star.fill").foregroundStyle(.yellow).sFont(.caption)
             }
         }
         .padding(.vertical, 3)
@@ -370,7 +382,7 @@ struct TaskRow: View {
                 }
                 OutboxBadge(items: outbox)
             }
-            .font(.caption)
+            .sFont(.caption)
             .labelStyle(.titleAndIcon)
             .lineLimit(1)
         }
@@ -437,9 +449,9 @@ struct SourceChip: View {
         .disabled(target == nil && link.source != .youtrack)
         .popover(isPresented: $askBase, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Адрес YouTrack").font(.headline)
+                Text("Адрес YouTrack").sFont(.headline)
                 Text("Инструменты YouTrack не сообщают адрес сервера. Укажите его один раз — ссылки заработают у всех задач.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .sFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField("https://company.youtrack.cloud или ссылка на любую задачу", text: $baseDraft)
                     .onSubmit(saveBase)
                 HStack {
@@ -471,7 +483,7 @@ struct SourceIcon: View {
 
     var body: some View {
         switch source {
-        case .youtrack: Text("YT").font(.system(size: 8, weight: .heavy)).foregroundStyle(.pink)
+        case .youtrack: Text("YT").sFont(size: 8, weight: .heavy).foregroundStyle(.pink)
         case .slack: Image(systemName: "number").foregroundStyle(.purple)
         case .gdoc: Image(systemName: "doc.text").foregroundStyle(.blue)
         case .gsheet: Image(systemName: "tablecells").foregroundStyle(.green)

@@ -3,7 +3,7 @@ import Core
 import SwiftUI
 
 enum SidebarItem: Hashable {
-    case inbox, today, upcoming, waiting, all, done
+    case inbox, today, upcoming, waiting, all, done, materials
     case source(LinkSource)
     case project(String)
 
@@ -15,6 +15,7 @@ enum SidebarItem: Hashable {
         case .waiting: "Ожидание"
         case .all: "Все"
         case .done: "Готово"
+        case .materials: "Материалы"
         case .source(let s): s.title
         case .project(let p): p
         }
@@ -28,6 +29,7 @@ enum SidebarItem: Hashable {
         case .waiting: "hourglass"
         case .all: "list.bullet"
         case .done: "checkmark.circle"
+        case .materials: "doc.text"
         case .source: "link"
         case .project: "folder"
         }
@@ -48,6 +50,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var tasks: [TaskItem] = []
     @Published private(set) var syncTimes: [LinkSource: Date] = [:]
     @Published private(set) var outboxByTask: [String: [OutboxItem]] = [:]
+    @Published private(set) var materials: [SourceMaterial] = []
+    @Published var selectedMaterial: String?
+    /// Set by the app: start the agent on a material.
+    var onProcessMaterial: ((SourceMaterial) -> Void)?
     @Published var sidebar: SidebarItem = .today
     @Published var selection: Set<String> = []
     @Published var search = ""
@@ -91,6 +97,8 @@ final class AppModel: ObservableObject {
             var ob: [String: [OutboxItem]] = [:]
             for o in try store.outbox() { ob[o.taskID, default: []].append(o) }
             outboxByTask = ob
+            let mats = try store.materials()
+            if mats != materials { materials = mats }
             selection = selection.filter { id in all.contains { $0.id == id } }
         } catch {
             report(error, "reload")
@@ -123,6 +131,7 @@ final class AppModel: ObservableObject {
         case .done: base = tasks.filter { !$0.isOpen }.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
         case .source(let s): base = tasks.filter { $0.isOpen && $0.links.contains { $0.source == s } }
         case .project(let p): base = tasks.filter { $0.isOpen && $0.project == p }
+        case .materials: base = []
         }
         let q = search.trimmingCharacters(in: .whitespaces)
         let filtered = q.isEmpty ? base : base.filter { t in
@@ -133,7 +142,10 @@ final class AppModel: ObservableObject {
         return filtered // already in default order from the store
     }
 
-    func count(_ item: SidebarItem) -> Int { items(for: item).count }
+    func count(_ item: SidebarItem) -> Int {
+        if item == .materials { return materials.filter { $0.status == .new || $0.status == .failed }.count }
+        return items(for: item).count
+    }
 
     var visible: [TaskItem] { items(for: sidebar) }
 
@@ -310,5 +322,70 @@ final class AppModel: ObservableObject {
 extension TaskStore {
     func outboxPendingCount() -> Int {
         (try? outbox(states: [.pending]).count) ?? 0
+    }
+}
+
+// MARK: - Materials
+
+extension AppModel {
+    @discardableResult
+    func addMaterial(title: String?, body: String, hint: String) -> SourceMaterial? {
+        do {
+            let m = try store.createMaterial(title: title, body: body, hint: hint)
+            Log.shared.info(.ui, "material_add", ["chars": .int(body.count)])
+            reload()
+            sidebar = .materials
+            selectedMaterial = m.id
+            return m
+        } catch {
+            lastError = "\(error)"
+            return nil
+        }
+    }
+
+    func material(_ id: String?) -> SourceMaterial? { id.flatMap { i in materials.first { $0.id == i } } }
+
+    func processMaterial(_ m: SourceMaterial, hint: String) {
+        if hint != m.hint { _ = try? store.updateMaterial(id: m.id, hint: hint) }
+        Log.shared.info(.ui, "material_process", ["id": .string(m.id)])
+        onProcessMaterial?(material(m.id) ?? m)
+        reload()
+    }
+
+    func renameMaterial(_ id: String, _ title: String) {
+        _ = try? store.updateMaterial(id: id, title: title)
+        reload()
+    }
+
+    func deleteMaterial(_ id: String) {
+        do { try store.deleteMaterial(id: id) } catch { lastError = "\(error)" }
+        if selectedMaterial == id { selectedMaterial = nil }
+        reload()
+    }
+
+    func createTasks(fromItems ids: [String]) {
+        do {
+            let ts = try store.createTasks(fromItems: ids)
+            Log.shared.info(.ui, "material_tasks", ["count": .int(ts.count)])
+        } catch {
+            lastError = "\(error)"
+        }
+        reload()
+    }
+
+    func dismissItem(_ id: String, _ on: Bool) {
+        try? store.dismissMaterialItem(id: id, on)
+        reload()
+    }
+
+    /// totododo://material/<id>
+    func open(url: URL) -> Bool {
+        guard url.scheme == "totododo" else { return false }
+        if url.host == "material", let id = url.pathComponents.dropFirst().first {
+            sidebar = .materials
+            selectedMaterial = id
+            return true
+        }
+        return false
     }
 }

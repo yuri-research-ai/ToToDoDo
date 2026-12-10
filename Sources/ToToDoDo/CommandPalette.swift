@@ -31,6 +31,10 @@ struct CommandPalette: View {
             PaletteItem(id: "quick", title: "Быстрый ввод", subtitle: "", icon: "bolt", shortcut: HotKeyCombo.saved.display) {
                 QuickEntryController.shared.show()
             },
+            PaletteItem(id: "material", title: "Новый материал (транскрипт, заметки)", subtitle: "", icon: "doc.on.clipboard", shortcut: "") {
+                model.sidebar = .materials
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NotificationCenter.default.post(name: .newMaterial, object: nil) }
+            },
             PaletteItem(id: "sync", title: "Синхронизировать все источники", subtitle: "агент", icon: "arrow.triangle.2.circlepath", shortcut: "") {
                 runner.sync()
             },
@@ -94,7 +98,7 @@ struct CommandPalette: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Команда или задача", text: $query)
                     .textFieldStyle(.plain)
-                    .font(.title3)
+                    .sFont(.title3)
                     .focused($focused)
                     .onSubmit { run(list) }
             }
@@ -107,7 +111,7 @@ struct CommandPalette: View {
                         Text(item.title).lineLimit(1)
                         if !item.subtitle.isEmpty { Text(item.subtitle).foregroundStyle(.secondary).lineLimit(1) }
                         Spacer()
-                        Text(item.shortcut).font(.caption).foregroundStyle(.secondary)
+                        Text(item.shortcut).sFont(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
                     .listRowBackground(i == index ? Color.accentColor.opacity(0.2) : Color.clear)

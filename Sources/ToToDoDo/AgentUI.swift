@@ -69,8 +69,8 @@ struct RunRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(RunTitle.of(record)).lineLimit(1)
                 Text("\(record.profile) · \(record.createdAt.formatted(date: .abbreviated, time: .shortened))\(record.duration.map { " · \(Int($0)) с" } ?? "")")
-                    .font(.caption).foregroundStyle(.secondary)
-                if let e = record.error, !live { Text(e).font(.caption).foregroundStyle(.red).lineLimit(2) }
+                    .sFont(.caption).foregroundStyle(.secondary)
+                if let e = record.error, !live { Text(e).sFont(.caption).foregroundStyle(.red).lineLimit(2) }
             }
         }
     }
@@ -112,7 +112,7 @@ struct LiveRunView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 RunStatusIcon(status: run.record.status)
-                Text(RunTitle.of(run.record)).font(.headline)
+                Text(RunTitle.of(run.record)).sFont(.headline)
                 Spacer()
                 Button("Лог") { NSWorkspace.shared.activateFileViewerSelecting([run.logURL]) }
             }
@@ -138,7 +138,7 @@ struct HistoryRunView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     RunStatusIcon(status: record.status)
-                    Text(RunTitle.of(record)).font(.headline)
+                    Text(RunTitle.of(record)).sFont(.headline)
                     Spacer()
                     if FileManager.default.fileExists(atPath: logURL.path) {
                         Button("Открыть лог") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
@@ -149,12 +149,12 @@ struct HistoryRunView: View {
                 if let c = record.exitCode { LabeledContent("Код выхода", value: "\(c)") }
                 if let d = record.duration { LabeledContent("Длительность", value: "\(Int(d)) с") }
                 if let e = record.error { Text(e).foregroundStyle(.red).textSelection(.enabled) }
-                Text("Команда").font(.subheadline.weight(.semibold))
-                Text(record.command).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                Text("Последние шаги").font(.subheadline.weight(.semibold))
-                Text(record.logTail).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                Text("Команда").sFont(.subheadline, weight: .semibold)
+                Text(record.command).sFont(.caption, design: .monospaced).textSelection(.enabled)
+                Text("Последние шаги").sFont(.subheadline, weight: .semibold)
+                Text(record.logTail).sFont(.caption, design: .monospaced).textSelection(.enabled)
                 DisclosureGroup("Задание") {
-                    Text(record.prompt).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text(record.prompt).sFont(.caption, design: .monospaced).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -186,15 +186,15 @@ struct StepRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: icon.0).foregroundStyle(icon.1).frame(width: 16)
                 Text(step.title)
-                    .font(step.kind == .toolCall ? .system(.body, design: .monospaced) : .body)
+                    .sFont(.body, design: step.kind == .toolCall ? .monospaced : .default)
                     .foregroundStyle(step.kind == .thinking ? .secondary : .primary)
                     .lineLimit(expanded ? nil : 3)
                 Spacer()
-                Text(step.time.formatted(date: .omitted, time: .standard)).font(.caption2).foregroundStyle(.tertiary)
+                Text(step.time.formatted(date: .omitted, time: .standard)).sFont(.caption2).foregroundStyle(.tertiary)
             }
             if expanded, !step.detail.isEmpty, step.detail != step.title {
                 Text(step.detail)
-                    .font(.system(.caption, design: .monospaced))
+                    .sFont(.caption, design: .monospaced)
                     .textSelection(.enabled)
                     .padding(6)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -214,16 +214,16 @@ struct PermissionCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
-                Text("Агент просит разрешение").font(.headline)
+                Text("Агент просит разрешение").sFont(.headline)
                 Spacer()
-                Text(request.deadline, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(request.deadline, style: .timer).sFont(.caption, monospacedDigit: true).foregroundStyle(.secondary)
                     .help("После этого — отказ")
             }
-            Text(request.tool).font(.system(.body, design: .monospaced).weight(.semibold))
+            Text(request.tool).sFont(.body, weight: .semibold, design: .monospaced)
             if let a = request.argument {
-                Text(a).font(.system(.callout, design: .monospaced)).textSelection(.enabled).lineLimit(6)
+                Text(a).sFont(.callout, design: .monospaced).textSelection(.enabled).lineLimit(6)
             } else {
-                Text(request.input.encodedString(pretty: true)).font(.system(.caption, design: .monospaced))
+                Text(request.input.encodedString(pretty: true)).sFont(.caption, design: .monospaced)
                     .textSelection(.enabled).lineLimit(10)
             }
             HStack {
@@ -335,7 +335,7 @@ struct AgentSettings: View {
                 }
                 Toggle("Запускать агента после действий в списке", isOn: $runner.autoProcessOutbox)
                 Text("Закрытие задачи со ссылкой ставит «закрыть в источнике»; агент запускается через ~30 с, пока работает «Отменить».")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .sFont(.caption).foregroundStyle(.secondary)
             }
             Section("Синхронизация по расписанию") {
                 ForEach(SyncScheduler.sources, id: \.0) { s, title in
@@ -346,11 +346,11 @@ struct AgentSettings: View {
                             }
                         }
                         if let d = scheduler.lastRun(s) {
-                            Text(d.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                            Text(d.formatted(.relative(presentation: .named))).sFont(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
-                Text("Каждый запуск тратит токены. Задания: integrations/sync-*.md.").font(.caption).foregroundStyle(.secondary)
+                Text("Каждый запуск тратит токены. Задания: integrations/sync-*.md.").sFont(.caption).foregroundStyle(.secondary)
                 TextField("Адрес YouTrack", text: $youtrackBase, prompt: Text("https://company.youtrack.cloud"))
             }
             if let p = editing {
@@ -369,7 +369,7 @@ struct AgentSettings: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(p.name)
-                            Text("\(p.kind.title) · \(p.command)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(p.kind.title) · \(p.command)").sFont(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("Изменить") { editing = p }
@@ -415,7 +415,7 @@ struct ProfileEditor: View {
         Section("Разрешено без вопросов") {
             ForEach(profile.allowedTools, id: \.self) { rule in
                 HStack {
-                    Text(rule).font(.system(.body, design: .monospaced))
+                    Text(rule).sFont(.body, design: .monospaced)
                     Spacer()
                     Button("Отозвать", role: .destructive) {
                         profile.allowedTools.removeAll { $0 == rule }
@@ -436,7 +436,7 @@ struct ProfileEditor: View {
             }
             if profile.kind == .custom {
                 Text("Произвольная команда не спрашивает разрешений: используются только её собственные настройки.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .sFont(.caption).foregroundStyle(.secondary)
             }
         }
     }

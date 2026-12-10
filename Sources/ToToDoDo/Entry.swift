@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             HotKeyCenter.shared.register(HotKeyCombo.saved)
             ReminderScheduler.shared.start(model: env.model)
             DockPolicy.start()
+            ZoomKeyMonitor.start()
         }
         Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug
         Log.shared.info(.lifecycle, "launched", [
@@ -44,7 +45,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Links, .webloc and text files dropped on the Dock icon or opened with the app.
     func application(_ application: NSApplication, open urls: [URL]) {
-        MainActor.assumeIsolated { ExternalInput.handle(urls: urls, model: AppEnvironment.shared.model) }
+        MainActor.assumeIsolated {
+            let model = AppEnvironment.shared.model
+            let own = urls.filter { model.open(url: $0) }
+            if !own.isEmpty { OpenWindow.open("main"); NSApp.activate(ignoringOtherApps: true) }
+            let rest = urls.filter { $0.scheme != "totododo" }
+            if !rest.isEmpty { ExternalInput.handle(urls: rest, model: model) }
+        }
     }
 
     /// Clicking the Dock icon with no window open shows the main window.

@@ -57,7 +57,7 @@ final class QuickEntryController {
         p.standardWindowButton(.miniaturizeButton)?.isHidden = true
         p.standardWindowButton(.zoomButton)?.isHidden = true
         p.backgroundColor = .clear
-        let host = NSHostingView(rootView: QuickEntryView(close: { [weak self] in self?.hide() }).environmentObject(model))
+        let host = NSHostingView(rootView: QuickEntryView(close: { [weak self] in self?.hide() }).environmentObject(model).uiScaled())
         p.contentView = host
         return p
     }
@@ -79,10 +79,10 @@ struct QuickEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "plus.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
+                Image(systemName: "plus.circle.fill").sFont(.title2).foregroundStyle(Color.accentColor)
                 TextField("Новая задача — !1 #тег @завтра, ссылка", text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 22))
+                    .sFont(size: 22)
                     .focused($focused)
                     .onSubmit(submit)
             }
@@ -101,7 +101,7 @@ struct QuickEntryView: View {
                 }
                 Spacer()
             }
-            .font(.callout)
+            .sFont(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }

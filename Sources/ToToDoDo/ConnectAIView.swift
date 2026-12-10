@@ -62,7 +62,7 @@ struct ConnectAIView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                } label: { Text("HTTP").font(.headline) }
+                } label: { Text("HTTP").sFont(.headline) }
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
@@ -70,7 +70,7 @@ struct ConnectAIView: View {
                         Text("Они же лежат в папке integrations/ репозитория.").foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                } label: { Text("Задания").font(.headline) }
+                } label: { Text("Задания").sFont(.headline) }
             }
             .padding(20)
         }
@@ -95,7 +95,7 @@ struct Snippet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(note).foregroundStyle(.secondary)
                 Text(text)
-                    .font(.system(.callout, design: .monospaced))
+                    .sFont(.callout, design: .monospaced)
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,7 +109,7 @@ struct Snippet: View {
                     if copied == title { Text("Скопировано").foregroundStyle(.green) }
                 }
             }
-        } label: { Text(title).font(.headline) }
+        } label: { Text(title).sFont(.headline) }
     }
 }
 

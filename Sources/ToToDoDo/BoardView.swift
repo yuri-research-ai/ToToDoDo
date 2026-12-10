@@ -51,7 +51,7 @@ struct BoardColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(status.title).font(.headline)
+                Text(status.title).sFont(.headline)
                 Text("\(cards.count)").foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
             }
@@ -101,19 +101,19 @@ struct BoardCard: View {
                 .buttonStyle(.plain)
                 Text(task.title).lineLimit(3).strikethrough(!task.isOpen)
                 Spacer(minLength: 0)
-                if task.today, task.isOpen { Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption) }
+                if task.today, task.isOpen { Image(systemName: "star.fill").foregroundStyle(.yellow).sFont(.caption) }
             }
             HStack(spacing: 6) {
-                Text("P\(task.priority)").font(.caption.weight(.semibold)).foregroundStyle(PriorityStyle.color(task.priority))
+                Text("P\(task.priority)").sFont(.caption, weight: .semibold).foregroundStyle(PriorityStyle.color(task.priority))
                 if let d = task.dueAt {
-                    Label(DueFormat.short(d), systemImage: "calendar").font(.caption)
+                    Label(DueFormat.short(d), systemImage: "calendar").sFont(.caption)
                         .foregroundStyle(task.isOverdue() ? .red : .secondary)
                 }
-                ForEach(task.links) { SourceChip(link: $0, compact: true).font(.caption) }
-                if task.isFromAgent { Image(systemName: "sparkles").foregroundStyle(.purple).font(.caption) }
+                ForEach(task.links) { SourceChip(link: $0, compact: true).sFont(.caption) }
+                if task.isFromAgent { Image(systemName: "sparkles").foregroundStyle(.purple).sFont(.caption) }
             }
             .lineLimit(1)
-            OutboxBadge(items: model.outboxByTask[task.id] ?? []).font(.caption)
+            OutboxBadge(items: model.outboxByTask[task.id] ?? []).sFont(.caption)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)

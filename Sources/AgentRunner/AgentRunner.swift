@@ -12,9 +12,10 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
     public var prompt: String
     public var traceID: String
     public var taskIDs: [String]
+    public var materialID: String?
 
     public init(id: String = ULID.make(), profileID: String, trigger: String, title: String, prompt: String,
-                traceID: String = Trace.new(), taskIDs: [String] = []) {
+                traceID: String = Trace.new(), taskIDs: [String] = [], materialID: String? = nil) {
         self.id = id
         self.profileID = profileID
         self.trigger = trigger
@@ -22,6 +23,7 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
         self.prompt = prompt
         self.traceID = traceID
         self.taskIDs = taskIDs
+        self.materialID = materialID
     }
 }
 
@@ -85,6 +87,8 @@ public final class AgentRunner: ObservableObject {
 
     /// Set synchronously when a run is taken from the queue, before its task starts.
     private var running = false
+    /// The request being run, set as soon as it leaves the queue.
+    public private(set) var active: RunRequest?
 
     public var isBusy: Bool { running || current != nil }
     public var isWaitingForPermission: Bool { !permissions.isEmpty }
@@ -165,7 +169,7 @@ public final class AgentRunner: ObservableObject {
         case .github, .other: prompts = []
         case nil: prompts = [AgentPrompts.syncYouTrack, AgentPrompts.syncSlack, AgentPrompts.syncGoogle]
         }
-        for pr in prompts where !queue.contains(where: { $0.title == pr.title }) && current?.request.title != pr.title {
+        for pr in prompts where !queue.contains(where: { $0.title == pr.title }) && active?.title != pr.title {
             enqueue(RunRequest(profileID: p.id, trigger: trigger, title: pr.title, prompt: pr.text + Self.sourceContext(for: pr.name)))
         }
     }
@@ -176,6 +180,15 @@ public final class AgentRunner: ObservableObject {
             return "\n\nYouTrack web address: \(base). Issue URL = \(base)/issue/<id> — use it for `url` when the tools return none.\n"
         }
         return ""
+    }
+
+    /// "Обработать" on a material: minutes and proposed action items.
+    public func processMaterial(_ m: SourceMaterial) {
+        guard let p = profile else { return }
+        if queue.contains(where: { $0.materialID == m.id }) || active?.materialID == m.id { return }
+        try? store.setMaterialStatus(id: m.id, .processing)
+        enqueue(RunRequest(profileID: p.id, trigger: "material", title: "Минуты: \(m.title)",
+                           prompt: AgentPrompts.processMaterial.text + "\n\nMaterial id: `\(m.id)`\n", materialID: m.id))
     }
 
     /// "Поручить агенту": the task's text and links become the assignment.
@@ -218,6 +231,7 @@ public final class AgentRunner: ObservableObject {
     }
 
     public func cancelQueued(_ id: String) {
+        if let mid = queue.first(where: { $0.id == id })?.materialID { try? store.setMaterialStatus(id: mid, .new) }
         queue.removeAll { $0.id == id }
         Log.shared.info(.agent, "dequeued", ["run": .string(id)])
     }
@@ -236,9 +250,11 @@ public final class AgentRunner: ObservableObject {
         guard !running, current == nil, !queue.isEmpty else { return }
         let r = queue.removeFirst()
         running = true
+        active = r
         Task {
             await execute(r)
             running = false
+            active = nil
             startNextIfIdle()
         }
     }
@@ -274,6 +290,7 @@ public final class AgentRunner: ObservableObject {
         try? store.saveRun(rec)
         reloadHistory()
         broker.registerRun(r.id, profile: profile.id)
+        if let mid = r.materialID { try? store.setMaterialStatus(id: mid, .processing, runID: r.id) }
         Log.shared.info(.agent, "run started", ["run": .string(r.id), "profile": .string(profile.id), "trigger": .string(r.trigger),
                                                 "prompt": .string(r.prompt)], trace: r.traceID)
 
@@ -335,6 +352,11 @@ public final class AgentRunner: ObservableObject {
             for o in (try? store.outbox(states: [.claimed])) ?? [] where o.claimedBy == profile.name {
                 _ = try? store.ackOutbox(id: o.id, success: false, error: "агент не подтвердил выполнение", by: profile.name, trace: r.traceID)
             }
+        }
+
+        if let mid = r.materialID, (try? store.material(id: mid))?.status == .processing {
+            let why = status == .succeeded ? "агент не сохранил минуты" : (failure ?? status.rawValue)
+            try? store.setMaterialStatus(id: mid, .failed, error: why)
         }
 
         rec = live.record

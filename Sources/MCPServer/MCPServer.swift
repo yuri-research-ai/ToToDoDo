@@ -77,7 +77,7 @@ public final class MCPServer: @unchecked Sendable {
         self.token = token
         self.version = version
         Log.shared.registerSecret(token)
-        for t in TaskTools.all(store: store) { register(t) }
+        for t in TaskTools.all(store: store) + MaterialTools.all(store: store) { register(t) }
     }
 
     public func register(_ t: MCPTool) {

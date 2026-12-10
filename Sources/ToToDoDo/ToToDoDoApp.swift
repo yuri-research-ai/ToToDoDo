@@ -62,6 +62,7 @@ final class AppEnvironment {
         let runner = runner
         let model = model
         model.onOutboxChanged = { runner.outboxChanged() }
+        model.onProcessMaterial = { runner.processMaterial($0) }
         updates.isAgentBusy = { runner.isBusy || runner.isWaitingForPermission }
         // Pending outbox from a previous session.
         runner.outboxChanged()
@@ -143,12 +144,17 @@ struct ToToDoDoApp: App {
                 .environmentObject(runner)
                 .frame(minWidth: 760, minHeight: 480)
                 .background(OpenWindow())
+                .uiScaled()
         }
         .defaultSize(width: 1100, height: 720)
-        .commands { AppCommands(model: model) }
+        .commands {
+            AppCommands(model: model)
+            TextSizeCommands()
+        }
 
         Window("Подключить AI", id: "connect") {
             ConnectAIView()
+                .uiScaled()
         }
         .defaultSize(width: 640, height: 640)
 
@@ -156,6 +162,7 @@ struct ToToDoDoApp: App {
             AgentWindow()
                 .environmentObject(model)
                 .environmentObject(runner)
+                .uiScaled()
         }
         .defaultSize(width: 980, height: 640)
 
@@ -164,6 +171,7 @@ struct ToToDoDoApp: App {
                 .environmentObject(model)
                 .environmentObject(updates)
                 .environmentObject(runner)
+                .uiScaled()
         } label: {
             MenuBarLabel(model: model, runner: runner, updates: updates)
         }
@@ -175,6 +183,7 @@ struct ToToDoDoApp: App {
                 .environmentObject(updates)
                 .environmentObject(runner)
                 .environmentObject(scheduler)
+                .uiScaled()
         }
     }
 }
@@ -273,7 +282,7 @@ struct UpdateBanner: View {
                 Button("Перезапустить") { updates.restartToUpdate() }
                     .buttonStyle(.borderless)
             }
-            .font(.callout)
+            .sFont(.callout)
             .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .background(.blue.opacity(0.08))
@@ -287,7 +296,7 @@ struct UpdateBanner: View {
                 Button { updates.justUpdatedTo = nil } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)
             }
-            .font(.callout)
+            .sFont(.callout)
             .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .background(.green.opacity(0.08))
@@ -305,7 +314,7 @@ struct MenuBarContent: View {
             UpdateBanner()
             MenuBarAgentStatus()
             VStack(alignment: .leading, spacing: 6) {
-                Text("Сегодня").font(.headline)
+                Text("Сегодня").sFont(.headline)
                 let top = Array(model.items(for: .today).prefix(8))
                 if top.isEmpty {
                     Text("На сегодня ничего").foregroundStyle(.secondary)

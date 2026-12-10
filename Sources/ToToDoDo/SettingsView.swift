@@ -46,7 +46,7 @@ struct UpdatesSettings: View {
                     }
                 }
                 if let e = updates.lastError {
-                    Text(e).foregroundStyle(.secondary).font(.caption)
+                    Text(e).foregroundStyle(.secondary).sFont(.caption)
                 }
             } else {
                 Text("Обновления работают только в собранном приложении.")
@@ -125,7 +125,7 @@ struct GeneralSettings: View {
                 LabeledContent("Сочетание клавиш") {
                     HStack {
                         Text(recording ? "Нажмите сочетание…" : combo.display)
-                            .font(.system(.body, design: .monospaced))
+                            .sFont(.body, design: .monospaced)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
                         Button(recording ? "Отмена" : "Изменить") { recording ? stopRecording() : startRecording() }
@@ -133,7 +133,7 @@ struct GeneralSettings: View {
                     }
                 }
                 Text("Открывает панель поверх любого приложения: текст и токены !1, #тег, @сегодня, @завтра, ссылки.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .sFont(.caption).foregroundStyle(.secondary)
             }
             Section("Уведомления") {
                 Toggle("Напоминать о сроках", isOn: $reminders)
@@ -148,10 +148,10 @@ struct GeneralSettings: View {
                     loginError = LoginItem.set(on)
                     loginItem = LoginItem.isEnabled
                 }))
-                if let e = loginError { Text(e).font(.caption).foregroundStyle(.red) }
+                if let e = loginError { Text(e).sFont(.caption).foregroundStyle(.red) }
                 Toggle("Убирать иконку из Dock, когда окно закрыто", isOn: $hideDock)
                 Text("Приложение продолжает работать в менюбаре: MCP-сервер, агент и напоминания.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .sFont(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

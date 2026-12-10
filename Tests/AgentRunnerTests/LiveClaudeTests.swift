@@ -165,3 +165,30 @@ struct LiveSyncTests {
         print("SAMPLE:", try store.tasks(TaskFilter(statuses: nil, source: source, limit: 5)).map { "\($0.title) [\($0.links.first?.externalID ?? "")]" })
     }
 }
+
+extension LiveClaudeTests {
+    @Test func materialToMinutes() async throws {
+        let (runner, store, server, seen) = try setUp(answer: .deny)
+        defer { server.stop() }
+        let transcript = """
+        Юра: Привет. По релизу 2.4 — что с миграциями?
+        Аня: Миграции готовы, но нужен прогон на стейдже. Я сделаю до четверга.
+        Юра: Ок. Я тогда проверю права доступа к новому бакету до пятницы.
+        Петя: А кто пишет release notes?
+        Юра: Давай ты, Петя.
+        Петя: Ладно. Решили: релиз в понедельник, если стейдж зелёный.
+        Аня: Ещё вопрос по мониторингу — не решили, кто дежурит в выходные.
+        """
+        let m = try store.createMaterial(title: nil, body: transcript, hint: "Я — Юра.")
+        runner.processMaterial(m)
+        try await waitIdle(runner)
+        let rec = try #require(runner.history.first)
+        let after = try #require(try store.material(id: m.id))
+        print("LIVE material:", rec.status, after.status, after.title, "\n", after.minutes, "\nITEMS:", after.items.map { "\($0.text) | \($0.owner ?? "-") | mine=\($0.mine)" }, "\nasked:", seen.requests.map(\.tool))
+        #expect(after.status == .done)
+        #expect(after.items.count >= 3)
+        #expect(after.items.contains { $0.mine })
+        #expect(try store.tasks().isEmpty, "the agent does not create tasks")
+        #expect(rec.logTail.contains("[text]"))
+    }
+}

@@ -308,3 +308,28 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(AgentRunner.sourceContext(for: "sync-slack", defaults: d).isEmpty)
     }
 }
+
+@MainActor
+@Suite struct MaterialRunTests {
+    @Test func runWithoutMinutesMarksFailed() async throws {
+        let dir = tempDir()
+        setenv("TOTODODO_DATA_DIR", dir.path, 1)
+        let ps = ProfileStore(url: dir.appendingPathComponent("p.json"))
+        ps.save(HarnessProfile(id: "echo", name: "echo", kind: .custom, command: "/bin/echo", allowedTools: []))
+        let r = AgentRunner(store: try TaskStore.inMemory(), profiles: ps, bridgeExecutable: "/usr/bin/true")
+        r.defaultProfileID = "echo"
+        let m = try r.store.createMaterial(body: "transcript")
+        r.processMaterial(m)
+        #expect(r.history.isEmpty || r.isBusy)
+        r.processMaterial(m) // no duplicate run
+        let deadline = Date().addingTimeInterval(10)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        while (r.isBusy || !r.queue.isEmpty), Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        #expect(r.history.count == 1)
+        let after = try #require(try r.store.material(id: m.id))
+        #expect(after.status == .failed)
+        #expect(after.error == "агент не сохранил минуты")
+        #expect(after.runID == r.history.first?.id)
+        #expect(r.history.first?.prompt.contains(m.id) == true)
+    }
+}

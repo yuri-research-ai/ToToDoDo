@@ -74,7 +74,7 @@ public final class TaskStore: @unchecked Sendable {
     /// Undo window: outbox rows from a UI action stay invisible to agents this long.
     public var outboxDelay: TimeInterval = 30
 
-    private let db: Database
+    let db: Database
     private let lock = NSRecursiveLock()
     private var observers: [UUID: @Sendable () -> Void] = [:]
     private let encoder: JSONEncoder = {
@@ -114,14 +114,15 @@ public final class TaskStore: @unchecked Sendable {
         for f in fs { f() }
     }
 
-    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+    func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
         defer { lock.unlock() }
         return try body()
     }
 
     /// Runs `body` in a transaction and notifies observers after commit.
-    private func write<T>(_ op: String, _ body: () throws -> T) throws -> T {
+    @discardableResult
+    func write<T>(_ op: String, _ body: () throws -> T) throws -> T {
         let r: T
         do {
             r = try locked { try db.transaction(body) }
@@ -227,6 +228,13 @@ public final class TaskStore: @unchecked Sendable {
                     try db.setUserVersion(1)
                 }
                 Log.shared.info(.db, "migrated", ["from": .int(v), "to": 1])
+            }
+            if db.userVersion < 2 {
+                try db.transaction {
+                    try db.exec(Self.schemaV2)
+                    try db.setUserVersion(2)
+                }
+                Log.shared.info(.db, "migrated", ["from": 1, "to": 2])
             }
         }
     }

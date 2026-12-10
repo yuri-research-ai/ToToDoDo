@@ -36,11 +36,12 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
         let tools = try await rpc(s, "tools/list")
         let names = tools["result"]?["tools"]?.array?.compactMap { $0["name"]?.string } ?? []
         #expect(Set(names) == ["upsert_task", "upsert_tasks", "list_tasks", "get_task", "update_task", "complete_task", "add_link", "remove_link",
-                               "sync_report", "list_outbox", "claim_outbox", "ack_outbox"])
+                               "sync_report", "list_outbox", "claim_outbox", "ack_outbox",
+                               "get_material", "list_materials", "save_minutes"])
         #expect(!names.contains { $0.contains("delete") })
 
         let prompts = try await rpc(s, "prompts/list")
-        #expect(prompts["result"]?["prompts"]?.array?.count == 5)
+        #expect(prompts["result"]?["prompts"]?.array?.count == 6)
         let p = try await rpc(s, "prompts/get", ["name": "process-outbox"])
         #expect(p["result"]?["messages"]?.array?.first?["content"]?["text"]?.string?.contains("claim_outbox") == true)
 
@@ -262,5 +263,27 @@ func call(_ server: MCPServer, _ tool: String, _ args: JSONValue, agent: String 
         #expect(r2["created"]?.int == 0)
         #expect(r2["updated"]?.int == 2)
         #expect(try store.tasks().count == 2)
+    }
+}
+
+@Suite struct MaterialToolTests {
+    @Test func readAndSaveMinutes() async throws {
+        let store = try TaskStore.inMemory()
+        let s = MCPServer(store: store, token: testToken)
+        let m = try store.createMaterial(body: "Транскрипт: договорились, что Юра проверит доступы до 15.12", hint: "Я — Юра")
+        let (got, _) = try await call(s, "get_material", ["id": .string(m.id)])
+        #expect(got["text"]?.string?.contains("договорились") == true)
+        #expect(got["hint"]?.string == "Я — Юра")
+        let (saved, e) = try await call(s, "save_minutes", ["id": .string(m.id), "minutes": "## Кратко\nДоступы", "title": "Доступы",
+                                                            "action_items": [["text": "Проверить доступы", "owner": "Юра", "due": "2026-12-15", "mine": true]]])
+        #expect(!e)
+        #expect(saved["action_items"]?.int == 1)
+        #expect(try store.tasks().isEmpty, "save_minutes never creates tasks")
+        let after = try #require(try store.material(id: m.id))
+        #expect(after.status == .done)
+        #expect(after.items.first?.mine == true)
+        #expect(after.items.first?.dueAt != nil)
+        let (_, bad) = try await call(s, "save_minutes", ["id": .string(m.id), "minutes": "x", "action_items": [["text": "y", "due": "someday"]]])
+        #expect(bad)
     }
 }

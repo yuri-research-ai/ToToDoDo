@@ -57,14 +57,14 @@ struct QuickLookView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Circle().fill(PriorityStyle.color(task.priority)).frame(width: 10, height: 10)
-                Text(task.title).font(.title2.weight(.semibold))
+                Text(task.title).sFont(.title2, weight: .semibold)
             }
             HStack(spacing: 8) {
                 Text(task.status.title)
                 if let d = task.dueAt { Text("срок \(DueFormat.short(d))") }
                 if let p = task.project { Text(p) }
             }
-            .font(.callout).foregroundStyle(.secondary)
+            .sFont(.callout).foregroundStyle(.secondary)
             if !task.links.isEmpty {
                 HStack { ForEach(task.links) { SourceChip(link: $0) } }
             }
