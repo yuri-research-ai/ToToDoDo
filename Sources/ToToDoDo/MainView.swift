@@ -27,17 +27,19 @@ struct MainView: View {
                 case .board: BoardView()
                 }
             }
+            // Banners belong to the content column: on the split view they would
+            // overlap the sidebar, which does not move down for a safe-area inset.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    UpdateBanner()
+                    if let e = model.lastError {
+                        Banner(icon: "exclamationmark.triangle", text: e, tint: .orange) { model.lastError = nil }
+                    }
+                }
+            }
             .inspector(isPresented: $model.showInspector) {
                 InspectorView()
                     .inspectorColumnWidth(min: 280, ideal: 340, max: 480)
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                UpdateBanner()
-                if let e = model.lastError {
-                    Banner(icon: "exclamationmark.triangle", text: e, tint: .orange) { model.lastError = nil }
-                }
             }
         }
         .searchable(text: $model.search, placement: .toolbar, prompt: "Поиск")
