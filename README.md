@@ -38,9 +38,15 @@ xattr -dr com.apple.quarantine /Applications/ToToDoDo.app
 Нужны только Command Line Tools (Xcode не требуется).
 
 ```bash
-swift test
+scripts/test.sh           # swift test с явным путём к плагину TestingMacros
 scripts/build-app.sh      # build/ToToDoDo.app, DMG и zip
 ```
+
+Особенности сборки на CLT:
+- `@State` в SDK macOS 27 — макрос, плагин которого есть только в Xcode. В UI используется
+  `@LocalState` (typealias на `SwiftUI.State`) — пишите его вместо `@State`. Другие
+  SwiftUI-макросы (`@Entry`, `@Previewable`, `#Preview`) тоже недоступны.
+- `swift test` иногда теряет плагин `TestingMacros`; `scripts/test.sh` передаёт его явно.
 
 Релиз — см. `.claude/skills/totododo-release/SKILL.md`.
 

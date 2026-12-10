@@ -2,42 +2,114 @@ import AppKit
 import Core
 import SwiftUI
 
+/// Long-lived objects, created once before any scene.
+@MainActor
+final class AppEnvironment {
+    static let shared = AppEnvironment()
+
+    let store: TaskStore
+    let model: AppModel
+    let updates: UpdateController
+
+    private init() {
+        Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug
+        let store: TaskStore
+        do {
+            try AppPaths.ensureDataDirectory()
+            store = try TaskStore(path: AppPaths.databaseURL.path)
+        } catch {
+            Log.shared.error(.db, "cannot open database, using in-memory store", ["error": .string("\(error)")])
+            store = try! TaskStore.inMemory()
+        }
+        try? store.failInterruptedRuns()
+        self.store = store
+        model = AppModel(store: store)
+        updates = UpdateController()
+    }
+}
+
 struct ToToDoDoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var updates = UpdateController()
+    @StateObject private var model = AppEnvironment.shared.model
+    @StateObject private var updates = AppEnvironment.shared.updates
 
     var body: some Scene {
         Window("ToToDoDo", id: "main") {
             MainView()
+                .environmentObject(model)
                 .environmentObject(updates)
-                .frame(minWidth: 720, minHeight: 480)
+                .frame(minWidth: 760, minHeight: 480)
         }
-        .defaultSize(width: 1000, height: 680)
+        .defaultSize(width: 1100, height: 720)
+        .commands { AppCommands(model: model) }
 
         MenuBarExtra {
             MenuBarContent()
+                .environmentObject(model)
                 .environmentObject(updates)
         } label: {
-            Image(systemName: "checklist")
+            MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
+                .environmentObject(model)
                 .environmentObject(updates)
         }
     }
 }
 
-struct MainView: View {
-    @EnvironmentObject var updates: UpdateController
+struct AppCommands: Commands {
+    @ObservedObject var model: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .undoRedo) {
+            Button("Отменить") {
+                // A focused text field keeps its own undo.
+                if NSApp.keyWindow?.firstResponder is NSTextView {
+                    NSApp.sendAction(Selector(("undo:")), to: nil, from: nil)
+                } else {
+                    model.undo()
+                }
+            }
+            .keyboardShortcut("z")
+            Button("Повторить") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+        }
+        CommandGroup(after: .newItem) {
+            Button("Новая задача") { NotificationCenter.default.post(name: .focusNewTask, object: nil) }
+                .keyboardShortcut("n")
+        }
+        CommandMenu("Задачи") {
+            Button("Готово / вернуть") { model.toggleDoneSelected() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.selection.isEmpty)
+            Button("Сегодня") { model.toggleTodaySelected() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(model.selection.isEmpty)
+            Divider()
+            ForEach(0..<4) { p in
+                Button("Приоритет P\(p)") { model.setPriority(p) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(p + 1)")), modifiers: .command)
+                    .disabled(model.selection.isEmpty)
+            }
+            Divider()
+            Button("Список") { model.mode = .list }.keyboardShortcut("1", modifiers: [.command, .option])
+            Button("Доска") { model.mode = .board }.keyboardShortcut("2", modifiers: [.command, .option])
+        }
+    }
+}
+
+struct MenuBarLabel: View {
+    @ObservedObject var model: AppModel
 
     var body: some View {
-        ContentUnavailableView("Пока пусто", systemImage: "checklist", description: Text("Задачи появятся здесь"))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 0) { UpdateBanner() }
-            }
+        let n = model.count(.today)
+        HStack(spacing: 2) {
+            Image(systemName: "checklist")
+            if n > 0 { Text("\(n)") }
+        }
     }
 }
 
@@ -55,6 +127,7 @@ struct UpdateBanner: View {
             }
             .font(.callout)
             .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
             .background(.blue.opacity(0.08))
         }
         if let v = updates.justUpdatedTo {
@@ -68,26 +141,50 @@ struct UpdateBanner: View {
             }
             .font(.callout)
             .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
             .background(.green.opacity(0.08))
         }
     }
 }
 
 struct MenuBarContent: View {
+    @EnvironmentObject var model: AppModel
     @EnvironmentObject var updates: UpdateController
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             UpdateBanner()
-            Button("Открыть ToToDoDo") {
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Сегодня").font(.headline)
+                let top = Array(model.items(for: .today).prefix(8))
+                if top.isEmpty {
+                    Text("На сегодня ничего").foregroundStyle(.secondary)
+                }
+                ForEach(top) { t in
+                    HStack {
+                        Button { model.toggleDone(t.id) } label: {
+                            Image(systemName: t.isOpen ? "circle" : "checkmark.circle.fill")
+                                .foregroundStyle(t.isOpen ? PriorityStyle.color(t.priority) : .green)
+                        }
+                        .buttonStyle(.plain)
+                        Text(t.title).lineLimit(1)
+                        Spacer()
+                    }
+                }
             }
+            .padding(12)
             Divider()
-            Button("Выйти") { NSApp.terminate(nil) }
+            HStack {
+                Button("Открыть ToToDoDo") {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                Spacer()
+                Button("Выйти") { NSApp.terminate(nil) }
+            }
+            .padding(10)
         }
-        .padding(10)
-        .frame(width: 300)
+        .frame(width: 320)
     }
 }

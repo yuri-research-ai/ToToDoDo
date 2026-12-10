@@ -18,7 +18,7 @@ features. Never reuse a version that was already pushed.
 ## Steps
 
 1. Bump `VERSION`, add the CHANGELOG section.
-2. `swift test` — must pass.
+2. `scripts/test.sh` — must pass.
 3. `scripts/release-macos.sh`. It builds (`scripts/build-app.sh`), signs the update zip
    with the Sparkle EdDSA key from the login Keychain (account `totododo`; never export,
    read or print it), replaces the previous version in `releases/`, writes
