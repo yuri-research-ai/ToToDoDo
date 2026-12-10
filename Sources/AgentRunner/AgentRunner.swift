@@ -273,7 +273,7 @@ public final class AgentRunner: ObservableObject {
         let mcpConfig = Log.shared.agentRunsDirectory.appendingPathComponent("\(r.id)-mcp.json")
         let ctx = RunContext(
             runID: r.id, traceID: r.traceID, profile: profile, prompt: Self.header(r) + r.prompt, workingDirectory: cwd,
-            bridgeExecutable: bridgeExecutable, mcpConfigURL: mcpConfig, environment: ProcessInfo.processInfo.environment,
+            bridgeExecutable: bridgeExecutable, mcpConfigURL: mcpConfig, environment: Drivers.cleanEnvironment(),
             log: writer, broker: broker,
             emit: { [weak live] step in
                 Task { @MainActor in live?.add(step) }

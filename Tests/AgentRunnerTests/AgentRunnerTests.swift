@@ -86,6 +86,8 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(a.contains("--permission-prompt-tool"))
         #expect(Array(a.suffix(3)) == ["--allowedTools", "mcp__totododo", "mcp__totododo__permission_prompt"])
         #expect(a.contains("--permission-mode") && a.contains("default"))
+        #expect(a.contains(#"{"disableAllHooks":true}"#))
+        #expect(!a.contains("--setting-sources"), "user settings must load: they carry the user's MCP servers")
         let cfg = ClaudeCodeDriver.mcpConfig(ctx)
         #expect(cfg["mcpServers"]?["totododo"]?["env"]?["TOTODODO_RUN"]?.string == "r1")
         #expect(cfg["mcpServers"]?["totododo"]?["args"] == ["mcp-stdio"])
@@ -253,5 +255,17 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(s.contains("см. тред"))
         #expect(s.contains("slack C1/1"))
         #expect(s.contains("complete_task"))
+    }
+}
+
+@Suite struct EnvironmentTests {
+    @Test func cleanEnvironmentDropsSessionMarkers() {
+        let e = Drivers.cleanEnvironment(from: ["HOME": "/h", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "x", "SECRET_TOKEN": "s", "LANG": "ru_RU.UTF-8"])
+        #expect(e["HOME"] == "/h")
+        #expect(e["LANG"] == "ru_RU.UTF-8")
+        #expect(e["CLAUDECODE"] == nil)
+        #expect(e["CLAUDE_CODE_SESSION_ID"] == nil)
+        #expect(e["SECRET_TOKEN"] == nil)
+        #expect(e["PATH"]?.contains(".local/bin") == true)
     }
 }

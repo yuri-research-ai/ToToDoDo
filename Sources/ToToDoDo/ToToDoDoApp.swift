@@ -1,3 +1,4 @@
+import AgentRunner
 import AppKit
 import Core
 import MCPServer
@@ -13,6 +14,11 @@ final class AppEnvironment {
     let updates: UpdateController
     let mcp: MCPServer?
     let mcpError: String?
+    let profiles: ProfileStore
+    let runner: AgentRunner
+    /// Tasks added by agents since the last notification, by agent name.
+    private var agentAdded: [String: Int] = [:]
+    private var agentAddedTimer: Timer?
 
     private init() {
         Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug
@@ -30,18 +36,91 @@ final class AppEnvironment {
         model = AppModel(store: store)
         updates = UpdateController()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        profiles = ProfileStore(url: AppPaths.dataDirectory.appendingPathComponent("profiles.json"))
+        runner = AgentRunner(store: store, profiles: profiles,
+                             bridgeExecutable: Bundle.main.executablePath ?? CommandLine.arguments[0])
         do {
             let token = try MCPToken.loadOrCreate(at: AppPaths.tokenURL)
             let server = MCPServer(store: store, token: token, version: version)
             let saved = UserDefaults.standard.integer(forKey: "mcpPort")
             let port = try server.start(port: saved > 0 ? UInt16(saved) : MCPServer.defaultPort)
             try ServerInfo.write(ServerInfo(port: port, pid: ProcessInfo.processInfo.processIdentifier), to: AppPaths.serverInfoURL)
+            server.register(runner.broker.claudePermissionTool())
             mcp = server
             mcpError = nil
         } catch {
             Log.shared.error(.mcp, "server failed to start", ["error": .string("\(error)")])
             mcp = nil
             mcpError = "\(error)"
+        }
+        wire()
+    }
+
+    private func wire() {
+        let runner = runner
+        let model = model
+        model.onOutboxChanged = { runner.outboxChanged() }
+        updates.isAgentBusy = { runner.isBusy || runner.isWaitingForPermission }
+        // Pending outbox from a previous session.
+        runner.outboxChanged()
+
+        let n = Notifier.shared
+        n.setUp()
+        n.onPermissionAnswer = { id, d in runner.broker.answer(id, d, by: "notification") }
+        n.onTaskDone = { id in
+            if model.task(id)?.isOpen == true { model.toggleDone(id) }
+        }
+        n.onTaskSnooze = { id in
+            let d = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))
+            model.update(id, TaskPatch(today: false, dueAt: .some(d)), op: "snooze")
+        }
+        n.onOpen = { what in
+            NSApp.activate(ignoringOtherApps: true)
+            if let what, model.task(what) != nil {
+                model.selection = [what]
+                OpenWindow.open("main")
+            } else {
+                OpenWindow.open(what == "agent" ? "agent" : "main")
+            }
+        }
+        runner.onPermissionRequest = { req in
+            // The card in the Agent window is enough when that window is in front.
+            let agentInFront = NSApp.isActive && NSApp.keyWindow?.title == "Агент"
+            if !agentInFront {
+                n.post(id: "perm-\(req.id)", title: "Агент просит разрешение", body: req.tool + (req.argument.map { "\n\($0)" } ?? ""),
+                       category: .permission, info: ["permission": req.id], sound: true)
+            }
+        }
+        runner.onRunFinished = { rec in
+            n.remove(ids: [])
+            if rec.status == .failed || rec.status == .timedOut {
+                n.post(id: "run-\(rec.id)", title: "Агент: сбой", body: "\(RunTitle.of(rec)): \(rec.error ?? rec.status.rawValue)",
+                       category: .agentFailed, info: ["window": "agent"])
+            }
+            let failedOutbox = (try? model.store.outbox(states: [.failed]))?.filter { $0.traceID == rec.traceID || $0.claimedBy == rec.profile } ?? []
+            if !failedOutbox.isEmpty, rec.trigger == "outbox" {
+                n.post(id: "outbox-\(rec.id)", title: "Не удалось закрыть в источнике", body: "\(failedOutbox.count) — откройте задачу, чтобы повторить",
+                       category: .agentFailed, info: ["task": failedOutbox[0].taskID])
+            }
+        }
+        mcp?.onToolCall = { [weak self] tool, ctx, result in
+            guard tool == "upsert_task", result?["created"]?.bool == true else { return }
+            Task { @MainActor in self?.noteAgentAdded(ctx.agent) }
+        }
+    }
+
+    private func noteAgentAdded(_ agent: String) {
+        agentAdded[agent, default: 0] += 1
+        agentAddedTimer?.invalidate()
+        agentAddedTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                for (agent, count) in self.agentAdded {
+                    Notifier.shared.post(id: "added-\(ULID.make())", title: "\(agent) добавил задач: \(count)", body: "Они во «Входящих».",
+                                         category: .info, info: ["window": "main"])
+                }
+                self.agentAdded = [:]
+            }
         }
     }
 }
@@ -50,13 +129,16 @@ struct ToToDoDoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppEnvironment.shared.model
     @StateObject private var updates = AppEnvironment.shared.updates
+    @StateObject private var runner = AppEnvironment.shared.runner
 
     var body: some Scene {
         Window("ToToDoDo", id: "main") {
             MainView()
                 .environmentObject(model)
                 .environmentObject(updates)
+                .environmentObject(runner)
                 .frame(minWidth: 760, minHeight: 480)
+                .background(OpenWindow())
         }
         .defaultSize(width: 1100, height: 720)
         .commands { AppCommands(model: model) }
@@ -66,12 +148,20 @@ struct ToToDoDoApp: App {
         }
         .defaultSize(width: 640, height: 640)
 
+        Window("Агент", id: "agent") {
+            AgentWindow()
+                .environmentObject(model)
+                .environmentObject(runner)
+        }
+        .defaultSize(width: 980, height: 640)
+
         MenuBarExtra {
             MenuBarContent()
                 .environmentObject(model)
                 .environmentObject(updates)
+                .environmentObject(runner)
         } label: {
-            MenuBarLabel(model: model)
+            MenuBarLabel(model: model, runner: runner, updates: updates)
         }
         .menuBarExtraStyle(.window)
 
@@ -79,6 +169,7 @@ struct ToToDoDoApp: App {
             SettingsView()
                 .environmentObject(model)
                 .environmentObject(updates)
+                .environmentObject(runner)
         }
     }
 }
@@ -129,13 +220,36 @@ struct AppCommands: Commands {
 
 struct MenuBarLabel: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var runner: AgentRunner
+    @ObservedObject var updates: UpdateController
 
     var body: some View {
         let n = model.count(.today)
         HStack(spacing: 2) {
-            Image(systemName: "checklist")
+            if runner.isWaitingForPermission {
+                Image(systemName: "hand.raised.fill")
+            } else if runner.isBusy {
+                Image(systemName: "sparkles")
+            } else if updates.readyVersion != nil {
+                Image(systemName: "arrow.down.circle")
+            } else {
+                Image(systemName: "checklist")
+            }
             if n > 0 { Text("\(n)") }
         }
+    }
+}
+
+/// Lets non-view code open scenes by id.
+struct OpenWindow: View {
+    @Environment(\.openWindow) private var openWindow
+    @MainActor static var handler: ((String) -> Void)?
+
+    @MainActor static func open(_ id: String) { handler?(id) }
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .onAppear { OpenWindow.handler = { openWindow(id: $0) } }
     }
 }
 
@@ -181,6 +295,7 @@ struct MenuBarContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             UpdateBanner()
+            MenuBarAgentStatus()
             VStack(alignment: .leading, spacing: 6) {
                 Text("Сегодня").font(.headline)
                 let top = Array(model.items(for: .today).prefix(8))
@@ -224,6 +339,30 @@ struct OpenWindowButton: View {
         Button(title) {
             openWindow(id: id)
             NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+}
+
+struct MenuBarAgentStatus: View {
+    @EnvironmentObject var runner: AgentRunner
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if runner.isWaitingForPermission || runner.isBusy {
+            Button {
+                openWindow(id: "agent")
+                NSApp.activate(ignoringOtherApps: true)
+            } label: {
+                HStack {
+                    Image(systemName: runner.isWaitingForPermission ? "hand.raised.fill" : "sparkles")
+                    Text(runner.isWaitingForPermission ? "Агент ждёт ответа" : "Агент работает")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background((runner.isWaitingForPermission ? Color.orange : Color.purple).opacity(0.12))
+            }
+            .buttonStyle(.plain)
         }
     }
 }

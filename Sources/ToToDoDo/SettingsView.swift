@@ -5,12 +5,16 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
+            AgentSettings()
+                .tabItem { Label("Агент", systemImage: "sparkles") }
+            ConnectAIView()
+                .tabItem { Label("Подключить AI", systemImage: "link") }
             UpdatesSettings()
                 .tabItem { Label("Обновления", systemImage: "arrow.triangle.2.circlepath") }
             DiagnosticsSettings()
                 .tabItem { Label("Диагностика", systemImage: "stethoscope") }
         }
-        .frame(width: 520)
+        .frame(width: 620, height: 560)
         .padding()
     }
 }

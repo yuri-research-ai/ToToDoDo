@@ -70,7 +70,7 @@ public final class MCPServer: @unchecked Sendable {
     public let version: String
 
     /// Observers for the UI (e.g. "agent added N tasks"). Called off the main thread.
-    public var onToolCall: (@Sendable (_ tool: String, _ ctx: RequestContext, _ ok: Bool) -> Void)?
+    public var onToolCall: (@Sendable (_ tool: String, _ ctx: RequestContext, _ result: JSONValue?) -> Void)?
 
     public init(store: TaskStore, token: String, version: String = "dev") {
         self.store = store
@@ -285,7 +285,7 @@ public final class MCPServer: @unchecked Sendable {
             Log.shared.info(.mcp, "tool", ["tool": .string(name), "agent": .string(ctx.agent), "ok": true, "ms": .int(ms),
                                            "run": .of(ctx.runID), "args": .json(argsJSON)], trace: ctx.traceID)
             Log.shared.debug(.mcp, "tool result", ["tool": .string(name), "result": .json(out.encodedString())], trace: ctx.traceID)
-            onToolCall?(name, ctx, true)
+            onToolCall?(name, ctx, out)
             if tool.structured {
                 return Self.result(id, ["content": [["type": "text", "text": .string(out.encodedString(pretty: true))]],
                                         "structuredContent": out, "isError": false])
@@ -295,7 +295,7 @@ public final class MCPServer: @unchecked Sendable {
             let ms = Int(Date().timeIntervalSince(started) * 1000)
             Log.shared.warn(.mcp, "tool failed", ["tool": .string(name), "agent": .string(ctx.agent), "ms": .int(ms), "error": .string("\(error)"),
                                                   "run": .of(ctx.runID), "args": .json(argsJSON)], trace: ctx.traceID)
-            onToolCall?(name, ctx, false)
+            onToolCall?(name, ctx, nil)
             return Self.result(id, ["content": [["type": "text", "text": .string("Error: \(error)")]], "isError": true])
         }
     }

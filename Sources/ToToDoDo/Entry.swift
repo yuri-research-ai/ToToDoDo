@@ -31,6 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppEnvironment.shared.runner.stop()
+            AppEnvironment.shared.mcp?.stop()
+        }
         Log.shared.info(.lifecycle, "terminating")
         Log.shared.flush()
     }

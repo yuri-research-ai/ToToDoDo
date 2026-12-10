@@ -75,3 +75,25 @@ struct LiveClaudeTests {
         #expect(try !store.tasks().contains { $0.title == "tt-deny-ok" })
     }
 }
+
+extension LiveClaudeTests {
+    /// UI close → outbox → automatic process-outbox run → claim → (source action denied) → ack.
+    @Test func outboxChainWithoutTouchingSources() async throws {
+        let (runner, store, server, seen) = try setUp(answer: .deny)
+        defer { server.stop() }
+        store.outboxDelay = 1
+        let t = try store.create(TaskItem(title: "Проверка цепочки outbox"),
+                                 links: [LinkDraft(source: .youtrack, externalID: "TTDODO-999999", url: "https://example.invalid/issue/TTDODO-999999")])
+        try store.update(id: t.id, TaskPatch(status: .done)) // the user's click
+        runner.outboxChanged()
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        #expect(runner.isBusy || !runner.history.isEmpty, "run starts by itself after the undo window")
+        try await waitIdle(runner)
+        let rec = try #require(runner.history.first)
+        print("LIVE outbox:", rec.status, rec.error ?? "", "\n", rec.logTail, "\nasked:", seen.requests.map(\.tool))
+        #expect(rec.trigger == "outbox")
+        let o = try #require(try store.outbox().first)
+        #expect(o.state == .failed || o.state == .done)
+        #expect(o.error != "агент не подтвердил выполнение", "the agent acknowledged the item itself")
+    }
+}

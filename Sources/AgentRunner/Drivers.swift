@@ -56,6 +56,18 @@ public enum Drivers {
         }
     }
 
+    /// A clean environment for harnesses: only what a login session would have.
+    /// Inheriting ours leaks e.g. CLAUDECODE / CLAUDE_CODE_* markers (when the app was
+    /// started from a terminal inside Claude Code), which hides the user's MCP servers.
+    public static func cleanEnvironment(from env: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        let keep = ["HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "__CF_USER_TEXT_ENCODING",
+                    "SSH_AUTH_SOCK", "TOTODODO_DATA_DIR"]
+        var out: [String: String] = [:]
+        for k in keep { if let v = env[k] { out[k] = v } }
+        out["PATH"] = ExecutableResolver.searchPath
+        return out
+    }
+
     static func spawn(_ ctx: RunContext, words: [String], extraArgs: [String], interactive: Bool) throws -> LineProcess {
         guard let first = words.first, let exe = ExecutableResolver.resolve(first) else {
             throw DriverError.notFound(words.first ?? "")
@@ -89,11 +101,12 @@ public struct ClaudeCodeDriver: HarnessDriver {
     public static func arguments(_ ctx: RunContext) -> [String] {
         var a = ["-p", ctx.prompt, "--output-format", "stream-json", "--verbose",
                  "--mcp-config", ctx.mcpConfigURL.path,
-                 // The profile decides what runs without asking: ignore a user-level
-                 // "auto"/"bypass" default mode, user allow-lists and user hooks
-                 // (the private working directory has no project settings).
+                 // The profile decides what runs without asking: override a user-level
+                 // "auto"/"bypass" default mode and switch off user hooks (a
+                 // PermissionRequest hook could answer for the user). User settings stay
+                 // loaded so the user's MCP servers (YouTrack etc.) are available.
                  "--permission-mode", "default",
-                 "--setting-sources", "project",
+                 "--settings", #"{"disableAllHooks":true}"#,
                  "--permission-prompt-tool", permissionTool]
         if !ctx.profile.model.isEmpty { a += ["--model", ctx.profile.model] }
         // Variadic option last so it cannot swallow anything else.

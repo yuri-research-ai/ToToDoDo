@@ -42,6 +42,10 @@ struct MainView: View {
         }
         .searchable(text: $model.search, placement: .toolbar, prompt: "Поиск")
         .toolbar {
+            ToolbarItemGroup(placement: .navigation) {
+                SyncMenu()
+                AgentStatusButton()
+            }
             ToolbarItemGroup {
                 Picker("Вид", selection: $model.mode) {
                     ForEach(ListMode.allCases, id: \.self) { m in
