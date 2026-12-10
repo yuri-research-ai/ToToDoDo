@@ -15,9 +15,13 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
     public var materialID: String?
     /// MCP server a sync run is for.
     public var serverName: String?
+    /// Overrides the profile's working directory for this run.
+    public var workingDirectory: String?
 
     public init(id: String = ULID.make(), profileID: String, trigger: String, title: String, prompt: String,
-                traceID: String = Trace.new(), taskIDs: [String] = [], materialID: String? = nil, serverName: String? = nil) {
+                traceID: String = Trace.new(), taskIDs: [String] = [], materialID: String? = nil, serverName: String? = nil,
+                workingDirectory: String? = nil) {
+        self.workingDirectory = workingDirectory
         self.id = id
         self.profileID = profileID
         self.trigger = trigger
@@ -209,10 +213,11 @@ public final class AgentRunner: ObservableObject {
 
     /// "Поручить агенту": the task's text and links become the assignment.
     /// `instructions`: what the user typed in the Delegate sheet (may be empty).
-    public func assign(_ task: TaskItem, instructions: String = "") {
+    public func assign(_ task: TaskItem, instructions: String = "", workingDirectory: String? = nil) {
         guard let p = profile else { return }
         enqueue(RunRequest(profileID: p.id, trigger: "assign", title: "Task: \(task.title)",
-                           prompt: Self.assignmentPrompt(task, instructions: instructions), taskIDs: [task.id]))
+                           prompt: Self.assignmentPrompt(task, instructions: instructions), taskIDs: [task.id],
+                           workingDirectory: workingDirectory))
     }
 
     public static func assignmentPrompt(_ t: TaskItem, instructions: String = "") -> String {
@@ -314,7 +319,11 @@ public final class AgentRunner: ObservableObject {
         Log.shared.info(.agent, "run started", ["run": .string(r.id), "profile": .string(profile.id), "trigger": .string(r.trigger),
                                                 "prompt": .string(r.prompt)], trace: r.traceID)
 
-        let cwd = profile.workingDirectory.isEmpty ? workRoot : URL(fileURLWithPath: (profile.workingDirectory as NSString).expandingTildeInPath)
+        let dir = r.workingDirectory ?? profile.workingDirectory
+        let cwd = dir.isEmpty ? workRoot : URL(fileURLWithPath: (dir as NSString).expandingTildeInPath, isDirectory: true)
+        if !dir.isEmpty, !FileManager.default.fileExists(atPath: cwd.path) {
+            Log.shared.warn(.agent, "workdir missing", ["cwd": .string(cwd.path)], trace: r.traceID)
+        }
         let mcpConfig = Log.shared.agentRunsDirectory.appendingPathComponent("\(r.id)-mcp.json")
         let ctx = RunContext(
             runID: r.id, traceID: r.traceID, profile: profile, prompt: Self.header(r) + r.prompt, workingDirectory: cwd,

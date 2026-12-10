@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- Agent working directory: Choose… in the profile settings, and a per-run folder (profile default, recent folders, Choose…) in Delegate to Agent.
+
 ## 0.4.4
 
 - Delegate to Agent opens a prompt: say what the agent should do (⌘↩ to run; empty works from the task itself).

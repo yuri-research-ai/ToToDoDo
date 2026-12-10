@@ -327,6 +327,8 @@ struct DelegateSheet: View {
     @Environment(\.dismiss) private var dismiss
     let ids: [String]
     @LocalState private var prompt = ""
+    /// nil: the profile's working directory.
+    @LocalState private var workdir: String?
     @FocusState private var focused: Bool
 
     var tasks: [TaskItem] { ids.compactMap { model.task($0) } }
@@ -358,6 +360,8 @@ struct DelegateSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
             HStack {
                 if let p = runner.profile { Text(p.name).sFont(.caption).foregroundStyle(.secondary) }
+                WorkdirPicker(path: $workdir, defaultLabel: "Profile folder: \(WorkdirPicker.label(runner.profile?.workingDirectory ?? ""))")
+                    .frame(maxWidth: 260)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Delegate") { delegate() }
@@ -373,7 +377,8 @@ struct DelegateSheet: View {
     }
 
     func delegate() {
-        for t in tasks { runner.assign(t, instructions: prompt) }
+        if let workdir { RecentWorkdirs.add(workdir) }
+        for t in tasks { runner.assign(t, instructions: prompt, workingDirectory: workdir) }
         Log.shared.info(.ui, "delegate", ["tasks": .int(tasks.count), "prompt": .bool(!prompt.isEmpty)])
         dismiss()
     }
@@ -477,7 +482,14 @@ struct ProfileEditor: View {
                 ForEach(HarnessKind.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             TextField("Command", text: $profile.command, prompt: Text("claude / opencode acp / path"))
-            TextField("Working directory", text: $profile.workingDirectory, prompt: Text("empty — a private empty folder"))
+            LabeledContent("Working directory") {
+                HStack {
+                    TextField("", text: $profile.workingDirectory, prompt: Text("empty — a private empty folder")).labelsHidden()
+                    Button("Choose…") {
+                        if let p = RecentWorkdirs.choose(startingAt: profile.workingDirectory) { profile.workingDirectory = p }
+                    }
+                }
+            }
             Text("MCP servers added with local or project scope (claude mcp add -s local) load only in their folder. Set it here to use them, e.g. ~.")
                 .sFont(.caption).foregroundStyle(.secondary)
             if profile.kind == .claudeCode { TextField("Model", text: $profile.model, prompt: Text("default")) }
