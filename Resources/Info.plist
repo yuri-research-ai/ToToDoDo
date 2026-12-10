@@ -48,10 +48,29 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Create Task in ToToDoDo</string>
+				<string>Add to BaU (ToToDoDo)</string>
 			</dict>
 			<key>NSMessage</key>
-			<string>createTask</string>
+			<string>addToBaU</string>
+			<key>NSPortName</key>
+			<string>ToToDoDo</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>NSStringPboardType</string>
+				<string>public.plain-text</string>
+				<string>public.url</string>
+			</array>
+			<key>NSRequiredContext</key>
+			<dict/>
+		</dict>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Add to Research (ToToDoDo)</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>addToResearch</string>
 			<key>NSPortName</key>
 			<string>ToToDoDo</string>
 			<key>NSSendTypes</key>

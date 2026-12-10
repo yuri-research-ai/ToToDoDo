@@ -106,6 +106,9 @@ struct SidebarView: View {
                     SidebarRow(item: item)
                 }
             }
+            Section("Kind") {
+                ForEach(TaskKind.allCases, id: \.self) { k in SidebarRow(item: .kind(k)) }
+            }
             ServersSection()
             if model.sources.contains(where: { [.github, .other].contains($0) }) {
                 Section("Links") {
@@ -174,6 +177,7 @@ struct SidebarRow: View {
             switch item {
             case .today: model.setToday(true, ids: ids)
             case .project(let p): model.setProject(p, ids: ids)
+            case .kind(let k): model.setKind(k, ids: ids)
             case .waiting: model.setStatus(.waiting, ids: ids)
             case .done: model.setStatus(.done, ids: ids)
             case .inbox: model.setStatus(.inbox, ids: ids)
@@ -367,9 +371,13 @@ struct TaskRow: View {
 
     @ViewBuilder var meta: some View {
         let outbox = model.outboxByTask[task.id] ?? []
-        let hasMeta = task.dueAt != nil || task.project != nil || !task.tags.isEmpty || !task.links.isEmpty || task.isFromAgent || !outbox.isEmpty
+        let showKind = task.kind == .research && model.sidebar != .kind(.research)
+        let hasMeta = showKind || task.dueAt != nil || task.project != nil || !task.tags.isEmpty || !task.links.isEmpty || task.isFromAgent || !outbox.isEmpty
         if hasMeta {
             HStack(spacing: 8) {
+                if showKind {
+                    Label(task.kind.title, systemImage: task.kind.icon).foregroundStyle(.teal)
+                }
                 if let d = task.dueAt {
                     Label(DueFormat.short(d), systemImage: "calendar")
                         .foregroundStyle(task.isOverdue() ? .red : task.isDueToday() ? .orange : .secondary)

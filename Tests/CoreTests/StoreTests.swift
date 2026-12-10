@@ -327,3 +327,25 @@ func makeStore(clock: Clock = Clock()) throws -> TaskStore {
         #expect(try s.runs().first(where: { $0.id == "r2" })?.status == .failed)
     }
 }
+
+@Suite struct TaskKindTests {
+    @Test func defaultsFilterAndPatch() throws {
+        let store = try makeStore()
+        let a = try store.create(TaskItem(title: "routine"))
+        #expect(a.kind == .bau)
+        let b = try store.create(TaskItem(title: "explore", kind: .research))
+        #expect(try store.tasks(TaskFilter(kind: .research)).map(\.id) == [b.id])
+        _ = try store.update(id: a.id, TaskPatch(kind: .research))
+        #expect(try store.task(id: a.id)?.kind == .research)
+    }
+
+    @Test func oldSnapshotsDecodeAsBaU() throws {
+        var t = TaskItem(title: "x", kind: .research)
+        t.links = []
+        let e = JSONEncoder()
+        var obj = try JSONSerialization.jsonObject(with: e.encode(t)) as! [String: Any]
+        obj.removeValue(forKey: "kind")
+        let old = try JSONDecoder().decode(TaskItem.self, from: JSONSerialization.data(withJSONObject: obj))
+        #expect(old.kind == .bau)
+    }
+}

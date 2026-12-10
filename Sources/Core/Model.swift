@@ -73,6 +73,14 @@ public struct TaskLink: Codable, Equatable, Identifiable, Sendable, Hashable {
     }
 }
 
+/// The user's two kinds of work: business as usual and research.
+public enum TaskKind: String, Codable, CaseIterable, Sendable, Hashable {
+    case bau, research
+
+    public var title: String { self == .bau ? "BaU" : "Research" }
+    public var icon: String { self == .bau ? "briefcase" : "flask" }
+}
+
 public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
     public var id: String
     public var title: String
@@ -92,11 +100,14 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
     public var completedAt: Date?
     public var completedBy: String?
     public var links: [TaskLink]
+    public var kind: TaskKind
 
     public init(id: String = ULID.make(), title: String, notes: String = "", status: TaskStatus = .todo, priority: Int = 2,
                 priorityLocked: Bool = false, today: Bool = false, dueAt: Date? = nil, sortKey: String = FractionalIndex.initial,
                 project: String? = nil, tags: [String] = [], createdBy: String = "user", createdAt: Date = Date(),
-                updatedAt: Date = Date(), completedAt: Date? = nil, completedBy: String? = nil, links: [TaskLink] = []) {
+                updatedAt: Date = Date(), completedAt: Date? = nil, completedBy: String? = nil, links: [TaskLink] = [],
+                kind: TaskKind = .bau) {
+        self.kind = kind
         self.id = id
         self.title = title
         self.notes = notes
@@ -114,6 +125,29 @@ public struct TaskItem: Codable, Equatable, Identifiable, Sendable, Hashable {
         self.completedAt = completedAt
         self.completedBy = completedBy
         self.links = links
+    }
+
+    /// Event snapshots written before `kind` existed decode as BaU.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        notes = try c.decode(String.self, forKey: .notes)
+        status = try c.decode(TaskStatus.self, forKey: .status)
+        priority = try c.decode(Int.self, forKey: .priority)
+        priorityLocked = try c.decode(Bool.self, forKey: .priorityLocked)
+        today = try c.decode(Bool.self, forKey: .today)
+        dueAt = try c.decodeIfPresent(Date.self, forKey: .dueAt)
+        sortKey = try c.decode(String.self, forKey: .sortKey)
+        project = try c.decodeIfPresent(String.self, forKey: .project)
+        tags = try c.decode([String].self, forKey: .tags)
+        createdBy = try c.decode(String.self, forKey: .createdBy)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
+        completedBy = try c.decodeIfPresent(String.self, forKey: .completedBy)
+        links = try c.decode([TaskLink].self, forKey: .links)
+        kind = try c.decodeIfPresent(TaskKind.self, forKey: .kind) ?? .bau
     }
 
     public var isOpen: Bool { status.isOpen }
@@ -149,10 +183,12 @@ public struct TaskPatch: Sendable, Equatable {
     public var tags: [String]?
     /// When the task was finished (e.g. the resolve time in the source). Only used for done/dropped tasks.
     public var completedAt: Date?
+    public var kind: TaskKind?
 
     public init(title: String? = nil, notes: String? = nil, status: TaskStatus? = nil, priority: Int? = nil,
                 priorityLocked: Bool? = nil, today: Bool? = nil, dueAt: Date?? = nil, sortKey: String? = nil,
-                project: String?? = nil, tags: [String]? = nil, completedAt: Date? = nil) {
+                project: String?? = nil, tags: [String]? = nil, completedAt: Date? = nil, kind: TaskKind? = nil) {
+        self.kind = kind
         self.title = title
         self.notes = notes
         self.status = status

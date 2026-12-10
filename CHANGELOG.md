@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.6
+
+- Task kinds: BaU and Research. Sidebar "Kind" section (drop tasks there to move them), a Kind switch in the inspector, a Research badge in lists. Existing tasks are BaU.
+- Services: "Add to BaU (ToToDoDo)" and "Add to Research (ToToDoDo)" for selected text in any app (right-click → Services).
+- MCP: `kind` on upsert_task / update_task / list_tasks.
+
 ## 0.4.5
 
 - Agent working directory: Choose… in the profile settings, and a per-run folder (profile default, recent folders, Choose…) in Delegate to Agent.

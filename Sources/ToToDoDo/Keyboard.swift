@@ -98,9 +98,10 @@ extension AppModel {
     }
 
     @discardableResult
-    func importText(_ text: String, priority: Int? = nil, title: String? = nil) -> TaskItem? {
+    func importText(_ text: String, priority: Int? = nil, title: String? = nil, kind: TaskKind? = nil) -> TaskItem? {
         let firstLine = text.split(separator: "\n").first.map(String.init) ?? text
         var draft = TaskItem(title: "")
+        if let kind { draft.kind = kind } else if case .kind(let k) = sidebar { draft.kind = k }
         if let p = priority { draft.priority = p }
         if let link = LinkExtractor.link(from: firstLine), firstLine.split(separator: " ").count == 1 {
             // A bare URL: the link is the point; use a readable title.
@@ -110,6 +111,7 @@ extension AppModel {
             var created: TaskItem?
             do {
                 if let existing = try store.task(source: link.source, externalID: link.externalID) {
+                    if let kind, existing.kind != kind { setKind(kind, ids: [existing.id]) }
                     selection = [existing.id]
                     return existing
                 }

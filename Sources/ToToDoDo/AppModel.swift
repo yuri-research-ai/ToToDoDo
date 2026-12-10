@@ -5,12 +5,14 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case inbox, today, upcoming, waiting, all, done, materials
+    case kind(TaskKind)
     case source(LinkSource)
     case server(String)
     case project(String)
 
     var title: String {
         switch self {
+        case .kind(let k): k.title
         case .inbox: "Inbox"
         case .today: "Today"
         case .upcoming: "Upcoming"
@@ -33,6 +35,7 @@ enum SidebarItem: Hashable {
         case .all: "list.bullet"
         case .done: "checkmark.circle"
         case .materials: "doc.text"
+        case .kind(let k): k.icon
         case .source: "link"
         case .server: "server.rack"
         case .project: "folder"
@@ -137,6 +140,7 @@ final class AppModel: ObservableObject {
         case .done: base = tasks.filter { !$0.isOpen }.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
         case .source(let s): base = tasks.filter { $0.isOpen && $0.links.contains { $0.source == s } }
         case .project(let p): base = tasks.filter { $0.isOpen && $0.project == p }
+        case .kind(let k): base = tasks.filter { $0.isOpen && $0.kind == k }
         case .materials: base = []
         case .server(let n): base = tasks.filter { $0.isOpen && $0.links.contains { ServerRecipe.owns(server: n, link: $0) } }
         }
@@ -204,6 +208,7 @@ final class AppModel: ObservableObject {
         case .waiting: draft.status = .waiting
         case .inbox: draft.status = .inbox
         case .project(let p): draft.project = draft.project ?? p
+        case .kind(let k): draft.kind = k
         default: break
         }
         var created: TaskItem?
@@ -258,6 +263,12 @@ final class AppModel: ObservableObject {
     func setToday(_ on: Bool, ids: [String]) {
         perform(on ? "today_on" : "today_off", ["count": .int(ids.count)]) { trace in
             try store.updateMany(ids: ids, TaskPatch(today: on), trace: trace)
+        }
+    }
+
+    func setKind(_ k: TaskKind, ids: [String]) {
+        perform("kind", ["count": .int(ids.count), "kind": .string(k.rawValue)]) { trace in
+            try store.updateMany(ids: ids, TaskPatch(kind: k), trace: trace)
         }
     }
 

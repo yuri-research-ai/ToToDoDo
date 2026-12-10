@@ -24,6 +24,10 @@ struct MultiSelectionPanel: View {
             Section("Selected: \(model.selection.count)") {
                 Button("Done / Reopen") { model.toggleDoneSelected() }
                 Button("Toggle Today") { model.toggleTodaySelected() }
+                Picker("Kind", selection: Binding(get: { Optional<TaskKind>.none }, set: { k in if let k { model.setKind(k, ids: Array(model.selection)) } })) {
+                    Text("—").tag(Optional<TaskKind>.none)
+                    ForEach(TaskKind.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                }
                 Picker("Priority", selection: Binding(get: { -1 }, set: { if $0 >= 0 { model.setPriority($0) } })) {
                     Text("—").tag(-1)
                     ForEach(0..<4) { Text("P\($0)").tag($0) }
@@ -61,6 +65,10 @@ struct TaskDetail: View {
                         ForEach(TaskStatus.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                 }
+                Picker("Kind", selection: Binding(get: { task.kind }, set: { model.setKind($0, ids: [task.id]) })) {
+                    ForEach(TaskKind.allCases, id: \.self) { Label($0.title, systemImage: $0.icon).tag($0) }
+                }
+                .pickerStyle(.segmented)
                 Picker("Priority", selection: Binding(get: { task.priority }, set: { model.setPriority($0, ids: [task.id]) })) {
                     ForEach(0..<4) { p in Text("P\(p) — \(PriorityStyle.name(p))").tag(p) }
                 }

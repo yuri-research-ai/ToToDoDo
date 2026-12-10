@@ -104,6 +104,7 @@ enum Encode {
             "today": .bool(t.today),
             "due": DateCodec.day(t.dueAt),
             "project": .of(t.project),
+            "kind": .string(t.kind.rawValue),
             "tags": .array(t.tags.map(JSONValue.string)),
             "links": .array(t.links.map(link)),
         ]
@@ -205,6 +206,12 @@ enum Args {
         return .some(d)
     }
 
+    static func kind(_ a: JSONValue) throws -> TaskKind? {
+        guard let v = a["kind"], !v.isNull else { return nil }
+        guard let s = v.string, let k = TaskKind(rawValue: s.lowercased()) else { throw ToolError("'kind' must be bau or research") }
+        return k
+    }
+
     static func project(_ a: JSONValue) -> String?? {
         guard let v = a["project"] else { return nil }
         if v.isNull { return .some(nil) }
@@ -229,6 +236,7 @@ public enum TaskTools {
         "project": ["type": ["string", "null"]],
         "tags": ["type": "array", "items": ["type": "string"]],
         "status": ["type": "string", "enum": statusEnum],
+        "kind": ["type": "string", "enum": ["bau", "research"], "description": "bau = business as usual (default for new tasks), research = exploration/investigation. Omit to keep the current kind."],
     ]
 
     static func taskRef(_ extra: [String: JSONValue] = [:]) -> [String: JSONValue] {
@@ -261,7 +269,7 @@ public enum TaskTools {
                                        externalTitle: Args.string(a, "external_title"), externalStatus: Args.string(a, "external_status")) }
         return try store.upsert(link: link, title: Args.string(a, "title"), notes: Args.string(a, "notes"), priority: try Args.priority(a),
                                 dueAt: try Args.due(a), project: Args.project(a), tags: try Args.strings(a, "tags"),
-                                status: try Args.status(a), completedAt: try Args.completedAt(a), actor: ctx.agent, trace: ctx.traceID)
+                                status: try Args.status(a), completedAt: try Args.completedAt(a), kind: try Args.kind(a), actor: ctx.agent, trace: ctx.traceID)
     }
 
     static let upsertFields: [String: JSONValue] = taskFields.merging([
@@ -324,6 +332,7 @@ public enum TaskTools {
                     "text": ["type": "string", "description": "Case-insensitive search in titles, notes, tags and link ids."],
                     "project": ["type": "string"],
                     "tag": ["type": "string"],
+                    "kind": ["type": "string", "enum": ["bau", "research"]],
                     "limit": ["type": "integer", "minimum": 1, "maximum": 500, "description": "Default 100."],
                     "brief": ["type": "boolean", "description": "Omit notes and timestamps (default true)."],
                 ]),
@@ -350,6 +359,7 @@ public enum TaskTools {
                 f.text = Args.string(a, "text")
                 f.project = Args.string(a, "project")
                 f.tag = Args.string(a, "tag")
+                f.kind = try Args.kind(a)
                 f.limit = min(500, max(1, try Args.int(a, "limit") ?? 100))
                 let brief = Args.bool(a, "brief") ?? true
                 let ts = try store.tasks(f)
@@ -376,7 +386,7 @@ public enum TaskTools {
                 let t = try resolve(a, store)
                 let patch = TaskPatch(title: Args.string(a, "title"), notes: Args.string(a, "notes"), status: try Args.status(a),
                                       priority: try Args.priority(a), today: Args.bool(a, "today"), dueAt: try Args.due(a),
-                                      project: Args.project(a), tags: try Args.strings(a, "tags"))
+                                      project: Args.project(a), tags: try Args.strings(a, "tags"), kind: try Args.kind(a))
                 if patch.isEmpty { throw ToolError("nothing to update") }
                 let r = try store.update(id: t.id, patch, actor: ctx.agent, trace: ctx.traceID)
                 return ["ignored_fields": .array(r.ignored.map(JSONValue.string)), "task": Encode.task(r.task)]

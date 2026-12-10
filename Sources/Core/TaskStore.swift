@@ -8,10 +8,12 @@ public struct TaskFilter: Sendable, Equatable {
     public var text: String?
     public var project: String?
     public var tag: String?
+    public var kind: TaskKind?
     public var limit: Int?
 
     public init(statuses: Set<TaskStatus>? = nil, source: LinkSource? = nil, todayOnly: Bool = false, overdueOnly: Bool = false,
-                text: String? = nil, project: String? = nil, tag: String? = nil, limit: Int? = nil) {
+                text: String? = nil, project: String? = nil, tag: String? = nil, kind: TaskKind? = nil, limit: Int? = nil) {
+        self.kind = kind
         self.statuses = statuses
         self.source = source
         self.todayOnly = todayOnly
@@ -236,6 +238,13 @@ public final class TaskStore: @unchecked Sendable {
                 }
                 Log.shared.info(.db, "migrated", ["from": 1, "to": 2])
             }
+            if db.userVersion < 3 {
+                try db.transaction {
+                    try db.exec("ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'bau';")
+                    try db.setUserVersion(3)
+                }
+                Log.shared.info(.db, "migrated", ["from": 2, "to": 3])
+            }
         }
     }
 
@@ -260,7 +269,8 @@ public final class TaskStore: @unchecked Sendable {
             updatedAt: r["updated_at"].date ?? Date(timeIntervalSince1970: 0),
             completedAt: r["completed_at"].date,
             completedBy: r["completed_by"].string,
-            links: links
+            links: links,
+            kind: TaskKind(rawValue: r["kind"].string ?? "") ?? .bau
         )
     }
 
@@ -337,6 +347,7 @@ public final class TaskStore: @unchecked Sendable {
             if f.overdueOnly, !t.isOverdue(now: now) { return false }
             if let p = f.project, t.project != p { return false }
             if let tag = f.tag, !t.tags.contains(tag) { return false }
+            if let k = f.kind, t.kind != k { return false }
             if let q = f.text?.trimmingCharacters(in: .whitespaces), !q.isEmpty {
                 let hay = ([t.title, t.notes, t.project ?? ""] + t.tags + t.links.flatMap { [$0.externalID, $0.externalTitle ?? ""] })
                 if !hay.contains(where: { $0.localizedCaseInsensitiveContains(q) }) { return false }
@@ -381,18 +392,18 @@ public final class TaskStore: @unchecked Sendable {
     private func insertRow(_ t: TaskItem) throws {
         try db.run("""
             INSERT INTO tasks (id, title, notes, status, priority, priority_locked, today, due_at, sort_key, project, tags,
-                               created_by, created_at, updated_at, completed_at, completed_by)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                               created_by, created_at, updated_at, completed_at, completed_by, kind)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, [t.id, t.title, t.notes, t.status.rawValue, t.priority, t.priorityLocked, t.today, t.dueAt, t.sortKey,
-                  t.project, tagsJSON(t.tags), t.createdBy, t.createdAt, t.updatedAt, t.completedAt, t.completedBy])
+                  t.project, tagsJSON(t.tags), t.createdBy, t.createdAt, t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue])
     }
 
     private func writeRow(_ t: TaskItem) throws {
         try db.run("""
             UPDATE tasks SET title=?, notes=?, status=?, priority=?, priority_locked=?, today=?, due_at=?, sort_key=?, project=?,
-                             tags=?, updated_at=?, completed_at=?, completed_by=? WHERE id=?
+                             tags=?, updated_at=?, completed_at=?, completed_by=?, kind=? WHERE id=?
             """, [t.title, t.notes, t.status.rawValue, t.priority, t.priorityLocked, t.today, t.dueAt, t.sortKey, t.project,
-                  tagsJSON(t.tags), t.updatedAt, t.completedAt, t.completedBy, t.id])
+                  tagsJSON(t.tags), t.updatedAt, t.completedAt, t.completedBy, t.kind.rawValue, t.id])
     }
 
     private func tagsJSON(_ tags: [String]) -> String {
@@ -483,6 +494,7 @@ public final class TaskStore: @unchecked Sendable {
         if let v = p.sortKey { t.sortKey = v }
         if let v = p.project { t.project = v?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
         if let v = p.tags { t.tags = Self.normalizeTags(v) }
+        if let v = p.kind { t.kind = v }
         if let v = p.status, v != t.status {
             let wasOpen = t.status.isOpen
             t.status = v
@@ -521,6 +533,7 @@ public final class TaskStore: @unchecked Sendable {
         if before.notes != after.notes { parts.append("notes") }
         if before.status != after.status { parts.append("status: \(after.status.title)") }
         if before.priority != after.priority { parts.append("priority: P\(after.priority)") }
+        if before.kind != after.kind { parts.append("moved to \(after.kind.title)") }
         if before.today != after.today { parts.append(after.today ? "added to Today" : "removed from Today") }
         if before.dueAt != after.dueAt { parts.append("due date") }
         if before.project != after.project { parts.append("project: \(after.project ?? "—")") }
@@ -665,12 +678,12 @@ public final class TaskStore: @unchecked Sendable {
 
     /// Idempotent create-or-update keyed by `(source, external_id)`. Without a link it always creates.
     public func upsert(link: LinkDraft?, title: String?, notes: String?, priority: Int?, dueAt: Date??, project: String??, tags: [String]?,
-                       status: TaskStatus?, completedAt: Date? = nil, actor: String, trace: String? = nil) throws -> UpsertResult {
+                       status: TaskStatus?, completedAt: Date? = nil, kind: TaskKind? = nil, actor: String, trace: String? = nil) throws -> UpsertResult {
         let trace = trace ?? Trace.new()
         return try write("upsert") { () throws -> UpsertResult in
             if let link, let existing = try task(source: link.source, externalID: link.externalID) {
                 let patch = TaskPatch(title: title, notes: notes, status: status, priority: priority, dueAt: dueAt, project: project, tags: tags,
-                                      completedAt: completedAt)
+                                      completedAt: completedAt, kind: kind)
                 let r = try update(id: existing.id, patch, actor: actor, trace: trace)
                 // Refresh what the source said about itself.
                 if var l = r.task.links.first(where: { $0.source == link.source && $0.externalID == link.externalID }) {
@@ -689,7 +702,7 @@ public final class TaskStore: @unchecked Sendable {
             let initial = status ?? (actor == Self.userActor ? .todo : .inbox)
             let draft = TaskItem(title: title, notes: notes ?? "", status: initial,
                                  priority: priority ?? 2, dueAt: dueAt ?? nil, project: project ?? nil, tags: tags ?? [],
-                                 completedAt: initial.isOpen ? nil : completedAt)
+                                 completedAt: initial.isOpen ? nil : completedAt, kind: kind ?? .bau)
             let t = try create(draft, links: link.map { [$0] } ?? [], actor: actor, trace: trace)
             if let link { try touchSource(link.source) }
             return UpsertResult(task: t, created: true, ignored: [])

@@ -123,15 +123,28 @@ enum ExternalInput {
 
 /// `NSServices` handler: "Create Task in ToToDoDo" for selected text in any app.
 final class ServiceProvider: NSObject {
+    @objc func addToBaU(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        add(pboard, kind: .bau)
+    }
+
+    @objc func addToResearch(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        add(pboard, kind: .research)
+    }
+
+    /// The pre-0.4.6 service name, in case the system still has it cached.
     @objc func createTask(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        add(pboard, kind: .bau)
+    }
+
+    private func add(_ pboard: NSPasteboard, kind: TaskKind) {
         let text = pboard.string(forType: .string) ?? pboard.string(forType: .URL) ?? ""
         guard !text.isEmpty else { return }
         MainActor.assumeIsolated {
             let model = AppEnvironment.shared.model
-            if let t = model.importText(text) {
-                Notifier.shared.post(id: "svc-\(t.id)", title: "Task added", body: t.title, category: .info, info: ["task": t.id])
+            if let t = model.importText(text, kind: kind) {
+                Notifier.shared.post(id: "svc-\(t.id)", title: "Added to \(kind.title)", body: t.title, category: .info, info: ["task": t.id])
             }
-            Log.shared.info(.ui, "service create task")
+            Log.shared.info(.ui, "service add task", ["kind": .string(kind.rawValue)])
         }
     }
 }
