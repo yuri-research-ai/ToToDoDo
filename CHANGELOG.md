@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Delegate to Agent opens a prompt: say what the agent should do (⌘↩ to run; empty works from the task itself).
+- Server list uses the profile's working directory, so local/project-scope MCP servers (claude mcp add -s local) show up when it is set.
+- Update checks bypass the 5-minute CDN cache on the feed.
+
 ## 0.4.3
 
 - Sources: servers that `claude mcp list` reports as “Not checked” (stdio servers outside a trusted folder, e.g. youtrack, nebius) are usable — they appear in Sync and can be scheduled.

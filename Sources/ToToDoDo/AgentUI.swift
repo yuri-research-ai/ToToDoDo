@@ -289,13 +289,14 @@ struct AgentStatusButton: View {
 }
 
 struct AgentTaskSection: View {
+    @EnvironmentObject var model: AppModel
     @EnvironmentObject var runner: AgentRunner
     let task: TaskItem
 
     var body: some View {
         Section("Agent") {
             Button {
-                runner.assign(task)
+                model.delegateIDs = [task.id]
             } label: {
                 Label("Delegate to Agent", systemImage: "sparkles")
             }
@@ -314,10 +315,67 @@ struct AgentMenuItems: View {
 
     var body: some View {
         Divider()
-        Button("Delegate to Agent") {
-            for id in ids { if let t = model.task(id) { runner.assign(t) } }
+        Button("Delegate to Agent…") { model.delegateIDs = ids }
+            .disabled(runner.profile == nil)
+    }
+}
+
+/// Prompt for a delegated task: the user says what the agent should do.
+struct DelegateSheet: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var runner: AgentRunner
+    @Environment(\.dismiss) private var dismiss
+    let ids: [String]
+    @LocalState private var prompt = ""
+    @FocusState private var focused: Bool
+
+    var tasks: [TaskItem] { ids.compactMap { model.task($0) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tasks.count == 1 ? "Delegate to Agent" : "Delegate \(tasks.count) tasks to Agent").sFont(.headline)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(tasks.prefix(5)) { t in
+                    Label(t.title, systemImage: "circle").sFont(.callout).lineLimit(1).foregroundStyle(.secondary)
+                }
+                if tasks.count > 5 { Text("and \(tasks.count - 5) more").sFont(.caption).foregroundStyle(.secondary) }
+            }
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $prompt)
+                    .sFont(.body)
+                    .focused($focused)
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+                if prompt.isEmpty {
+                    Text("What should the agent do? Leave empty to let it work from the task itself.")
+                        .sFont(.body).foregroundStyle(.tertiary)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(minHeight: 120)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            HStack {
+                if let p = runner.profile { Text(p.name).sFont(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Delegate") { delegate() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(runner.profile == nil || tasks.isEmpty)
+            }
+            Text("⌘↩ to delegate").sFont(.caption2).foregroundStyle(.tertiary)
         }
-        .disabled(runner.profile == nil)
+        .padding(16)
+        .frame(width: 480)
+        .onAppear { focused = true }
+    }
+
+    func delegate() {
+        for t in tasks { runner.assign(t, instructions: prompt) }
+        Log.shared.info(.ui, "delegate", ["tasks": .int(tasks.count), "prompt": .bool(!prompt.isEmpty)])
+        dismiss()
     }
 }
 
@@ -370,6 +428,7 @@ struct AgentSettings: View {
                     runner.profiles.save(saved)
                     editing = saved
                     tick += 1
+                    if saved.id == runner.profile?.id { runner.catalog.refresh(profile: saved) }
                 } onRevoke: { rule in
                     runner.profiles.revoke(profile: p.id, rule: rule)
                     editing = runner.profiles.get(p.id)
@@ -419,6 +478,8 @@ struct ProfileEditor: View {
             }
             TextField("Command", text: $profile.command, prompt: Text("claude / opencode acp / path"))
             TextField("Working directory", text: $profile.workingDirectory, prompt: Text("empty — a private empty folder"))
+            Text("MCP servers added with local or project scope (claude mcp add -s local) load only in their folder. Set it here to use them, e.g. ~.")
+                .sFont(.caption).foregroundStyle(.secondary)
             if profile.kind == .claudeCode { TextField("Model", text: $profile.model, prompt: Text("default")) }
             Stepper("Run timeout: \(profile.timeoutMinutes) min", value: $profile.timeoutMinutes, in: 1...120)
             Stepper("Wait for a permission answer: \(profile.permissionTimeoutSeconds) s", value: $profile.permissionTimeoutSeconds, in: 15...1800, step: 15)

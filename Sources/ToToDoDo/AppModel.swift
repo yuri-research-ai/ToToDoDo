@@ -64,6 +64,8 @@ final class AppModel: ObservableObject {
     @Published var mode: ListMode = .list
     @Published var showInspector = true
     @Published var showPalette = false
+    /// Tasks waiting for a prompt in the Delegate to Agent sheet.
+    @Published var delegateIDs: [String] = []
     @Published var lastError: String?
     /// Ids of tasks that just completed, for the completion animation.
     @Published var justCompleted: Set<String> = []

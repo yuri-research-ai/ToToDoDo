@@ -66,6 +66,9 @@ struct MainView: View {
         }
         .navigationTitle(model.sidebar.title)
         .sheet(isPresented: $model.showPalette) { CommandPalette() }
+        .sheet(isPresented: Binding(get: { !model.delegateIDs.isEmpty }, set: { if !$0 { model.delegateIDs = [] } })) {
+            DelegateSheet(ids: model.delegateIDs)
+        }
     }
 }
 

@@ -64,7 +64,9 @@ struct CommandPalette: View {
                 PaletteItem(id: "done", title: "Done / reopen selected", subtitle: "", icon: "checkmark.circle", shortcut: "X") { model.toggleDoneSelected() },
                 PaletteItem(id: "today", title: "Toggle Today", subtitle: "", icon: "star", shortcut: "T") { model.toggleTodaySelected() },
                 PaletteItem(id: "assign", title: "Delegate to Agent", subtitle: "", icon: "sparkles", shortcut: "") {
-                    for id in model.selection { if let t = model.task(id) { runner.assign(t) } }
+                    // Let the palette sheet finish closing before the next one opens.
+                    let ids = Array(model.selection)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { model.delegateIDs = ids }
                 },
             ], at: 0)
         }

@@ -116,7 +116,10 @@ public final class McpCatalog: ObservableObject {
         }
         refreshing = true
         let words = ExecutableResolver.split(profile.command)
-        let workdir = AppPaths.dataDirectory.appendingPathComponent("agent-workdir", isDirectory: true)
+        // Same folder as agent runs: Claude Code adds local/project-scope servers for it.
+        let workdir = profile.workingDirectory.isEmpty
+            ? AppPaths.dataDirectory.appendingPathComponent("agent-workdir", isDirectory: true)
+            : URL(fileURLWithPath: (profile.workingDirectory as NSString).expandingTildeInPath, isDirectory: true)
         try? FileManager.default.createDirectory(at: workdir, withIntermediateDirectories: true)
         Task.detached {
             let result = Self.run(words: words, cwd: workdir)
