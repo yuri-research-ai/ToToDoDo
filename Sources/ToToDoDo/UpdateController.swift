@@ -102,8 +102,12 @@ final class UpdateController: NSObject, ObservableObject {
 
 extension UpdateController: SPUUpdaterDelegate {
     /// Test hook: `defaults write com.yuri-research-ai.totododo TotododoFeedURL <url>`.
+    /// Otherwise the bundled feed with a per-minute query, so raw.githubusercontent's
+    /// 5-minute CDN cache does not hide a fresh release.
     nonisolated func feedURLString(for updater: SPUUpdater) -> String? {
-        UserDefaults.standard.string(forKey: "TotododoFeedURL")
+        if let o = UserDefaults.standard.string(forKey: "TotododoFeedURL") { return o }
+        guard let base = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String else { return nil }
+        return "\(base)?t=\(Int(Date().timeIntervalSince1970 / 60))"
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) {
