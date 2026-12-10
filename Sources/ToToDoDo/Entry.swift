@@ -19,7 +19,19 @@ enum Entry {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let services = ServiceProvider()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            let env = AppEnvironment.shared
+            NSApp.servicesProvider = services
+            NSUpdateDynamicServices()
+            QuickEntryController.shared.model = env.model
+            HotKeyCenter.shared.action = { QuickEntryController.shared.toggle() }
+            HotKeyCenter.shared.register(HotKeyCombo.saved)
+            ReminderScheduler.shared.start(model: env.model)
+            DockPolicy.start()
+        }
         Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug
         Log.shared.info(.lifecycle, "launched", [
             "version": .string(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"),
@@ -29,6 +41,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Links, .webloc and text files dropped on the Dock icon or opened with the app.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated { ExternalInput.handle(urls: urls, model: AppEnvironment.shared.model) }
+    }
+
+    /// Clicking the Dock icon with no window open shows the main window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { MainActor.assumeIsolated { OpenWindow.open("main") } }
+        return true
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated {

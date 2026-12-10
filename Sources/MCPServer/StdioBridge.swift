@@ -93,6 +93,12 @@ public enum StdioBridge {
     static func alive(_ info: ServerInfo) -> Bool { kill(info.pid, 0) == 0 }
 
     static func launchApp() {
+        // An app started by LaunchServices would not see a TOTODODO_DATA_DIR override
+        // and would come up with different data; only wait in that case.
+        if ProcessInfo.processInfo.environment["TOTODODO_DATA_DIR"] != nil {
+            log("TOTODODO_DATA_DIR is set: not starting the app, waiting for a running one")
+            return
+        }
         log("starting ToToDoDo")
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/open")

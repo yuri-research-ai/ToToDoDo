@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
+            GeneralSettings()
+                .tabItem { Label("Основные", systemImage: "gearshape") }
             AgentSettings()
                 .tabItem { Label("Агент", systemImage: "sparkles") }
             ConnectAIView()
@@ -103,5 +105,88 @@ enum Diagnostics {
             out += lines.joined(separator: "\n")
         }
         return out
+    }
+}
+
+struct GeneralSettings: View {
+    @AppStorage("remindersEnabled") private var reminders = true
+    @AppStorage("digestEnabled") private var digest = true
+    @AppStorage("reminderHour") private var hour = 9
+    @AppStorage("hideDockWhenClosed") private var hideDock = true
+    @LocalState private var combo = HotKeyCombo.saved
+    @LocalState private var recording = false
+    @LocalState private var loginItem = LoginItem.isEnabled
+    @LocalState private var loginError: String?
+    @LocalState private var monitor: Any?
+
+    var body: some View {
+        Form {
+            Section("Быстрый ввод") {
+                LabeledContent("Сочетание клавиш") {
+                    HStack {
+                        Text(recording ? "Нажмите сочетание…" : combo.display)
+                            .font(.system(.body, design: .monospaced))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                        Button(recording ? "Отмена" : "Изменить") { recording ? stopRecording() : startRecording() }
+                        Button("По умолчанию") { apply(.default) }.disabled(combo == .default)
+                    }
+                }
+                Text("Открывает панель поверх любого приложения: текст и токены !1, #тег, @сегодня, @завтра, ссылки.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Уведомления") {
+                Toggle("Напоминать о сроках", isOn: $reminders)
+                Toggle("Утренний дайджест", isOn: $digest)
+                Stepper("Время: \(hour):00", value: $hour, in: 5...12)
+            }
+            .onChange(of: reminders) { _, _ in resched() }
+            .onChange(of: digest) { _, _ in resched() }
+            .onChange(of: hour) { _, _ in resched() }
+            Section("Система") {
+                Toggle("Запускать при входе в систему", isOn: Binding(get: { loginItem }, set: { on in
+                    loginError = LoginItem.set(on)
+                    loginItem = LoginItem.isEnabled
+                }))
+                if let e = loginError { Text(e).font(.caption).foregroundStyle(.red) }
+                Toggle("Убирать иконку из Dock, когда окно закрыто", isOn: $hideDock)
+                Text("Приложение продолжает работать в менюбаре: MCP-сервер, агент и напоминания.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .onDisappear(perform: stopRecording)
+    }
+
+    func resched() {
+        MainActor.assumeIsolated { ReminderScheduler.shared.reschedule(AppEnvironment.shared.model.tasks, force: true) }
+    }
+
+    func startRecording() {
+        recording = true
+        HotKeyCenter.shared.unregister()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            let mods = HotKeyCombo.carbonModifiers(e.modifierFlags)
+            if e.keyCode == 53 { stopRecording(); return nil } // esc
+            guard mods != 0 else { return nil } // need at least one modifier
+            apply(HotKeyCombo(keyCode: UInt32(e.keyCode), modifiers: mods))
+            return nil
+        }
+    }
+
+    func stopRecording() {
+        if let m = monitor { NSEvent.removeMonitor(m) }
+        monitor = nil
+        if recording { HotKeyCenter.shared.register(combo) }
+        recording = false
+    }
+
+    func apply(_ c: HotKeyCombo) {
+        combo = c
+        HotKeyCombo.saved = c
+        if let m = monitor { NSEvent.removeMonitor(m) }
+        monitor = nil
+        recording = false
+        HotKeyCenter.shared.register(c)
     }
 }

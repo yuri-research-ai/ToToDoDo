@@ -221,6 +221,9 @@ struct TaskListView: View {
             }
         }
         .modifier(TaskKeyboard(quickLook: $quickLook))
+        .onDrop(of: [.url, .fileURL, .utf8PlainText, .plainText], isTargeted: nil) { providers in
+            ExternalInput.load(providers, model: model)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .focusNewTask)) { _ in newFocused = true }
     }
 
