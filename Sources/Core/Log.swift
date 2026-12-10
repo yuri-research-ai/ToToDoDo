@@ -65,9 +65,29 @@ public final class Log: @unchecked Sendable {
             self.mirrorToOSLog = mirrorToOSLog
         }
 
+        /// `~/Library/Logs/ToToDoDo`; `TOTODODO_LOG_DIR` overrides it. Test runs never write
+        /// there (nor to the unified log): they get a temporary directory.
         public static var `default`: Config {
-            Config(directory: FileManager.default.homeDirectoryForCurrentUser
+            let env = ProcessInfo.processInfo.environment
+            if let d = env["TOTODODO_LOG_DIR"], !d.isEmpty {
+                return Config(directory: URL(fileURLWithPath: d, isDirectory: true), mirrorToOSLog: !isTestRun)
+            }
+            if isTestRun {
+                return Config(directory: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("totododo-test-logs-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true),
+                              mirrorToOSLog: false)
+            }
+            return Config(directory: FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Logs/ToToDoDo", isDirectory: true))
+        }
+
+        /// Running under `swift test` (XCTest or swift-testing runner).
+        public static var isTestRun: Bool {
+            let p = ProcessInfo.processInfo
+            let name = p.processName.lowercased()
+            if name.contains("xctest") || name.contains("swiftpm-testing-helper") || name.hasSuffix("packagetests") { return true }
+            if p.environment["XCTestConfigurationFilePath"] != nil || p.environment["XCTestBundlePath"] != nil { return true }
+            return Bundle.allBundles.contains { $0.bundlePath.hasSuffix(".xctest") }
         }
     }
 

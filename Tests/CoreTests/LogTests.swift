@@ -95,3 +95,11 @@ import Testing
         #expect(Set(ids).count == ids.count)
     }
 }
+
+@Suite struct TestLogIsolationTests {
+    @Test func testsNeverWriteTheAppLog() {
+        let real = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ToToDoDo").path
+        #expect(Log.Config.isTestRun)
+        #expect(!Log.shared.directory.path.hasPrefix(real))
+    }
+}
