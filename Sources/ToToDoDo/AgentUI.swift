@@ -20,7 +20,7 @@ struct AgentWindow: View {
                         ForEach(runner.queue) { q in
                             HStack {
                                 Image(systemName: "clock").foregroundStyle(.secondary)
-                                Text(q.title).lineLimit(1)
+                                Text(q.title).lineLimit(1).sFont(.body)
                                 Spacer()
                                 Button { runner.cancelQueued(q.id) } label: { Image(systemName: "xmark.circle") }
                                     .buttonStyle(.borderless).help("Remove from queue")
@@ -67,7 +67,7 @@ struct RunRow: View {
         HStack(alignment: .top, spacing: 8) {
             RunStatusIcon(status: record.status)
             VStack(alignment: .leading, spacing: 2) {
-                Text(RunTitle.of(record)).lineLimit(1)
+                Text(RunTitle.of(record)).lineLimit(1).sFont(.body)
                 Text("\(record.profile) · \(record.createdAt.formatted(date: .abbreviated, time: .shortened))\(record.duration.map { " · \(Int($0)) s" } ?? "")")
                     .sFont(.caption).foregroundStyle(.secondary)
                 if let e = record.error, !live { Text(e).sFont(.caption).foregroundStyle(.red).lineLimit(2) }
@@ -158,6 +158,7 @@ struct HistoryRunView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .sFont(.callout)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -219,7 +220,7 @@ struct PermissionCard: View {
                 Text(request.deadline, style: .timer).sFont(.caption, monospacedDigit: true).foregroundStyle(.secondary)
                     .help("Denied after that")
             }
-            Text(request.tool).sFont(.body, weight: .semibold, design: .monospaced)
+            Text(request.tool).sFont(.callout, weight: .semibold, design: .monospaced)
             if let a = request.argument {
                 Text(a).sFont(.callout, design: .monospaced).textSelection(.enabled).lineLimit(6)
             } else {
@@ -350,7 +351,7 @@ struct AgentSettings: View {
                                 Text(m == 0 ? "off" : m < 60 ? "every \(m) min" : "every \(m / 60) h").tag(m)
                             }
                         }
-                        .disabled(s.status != .connected)
+                        .disabled(!s.status.usable)
                         if let d = runner.lastSync(s.name) {
                             Text(d.formatted(.relative(presentation: .named))).sFont(.caption).foregroundStyle(.secondary)
                         }
@@ -462,9 +463,9 @@ struct ServersSection: View {
         Section {
             ForEach(catalog.servers) { s in
                 SidebarRow(item: .server(s.name), subtitle: subtitle(s))
-                    .opacity(s.status == .connected ? 1 : 0.55)
+                    .opacity(s.status.usable ? 1 : 0.55)
                     .contextMenu {
-                        Button("Sync \(s.name)") { runner.syncServer(s.name) }.disabled(s.status != .connected)
+                        Button("Sync \(s.name)") { runner.syncServer(s.name) }.disabled(!s.status.usable)
                         Button("Refresh server list") { catalog.refresh(profile: runner.profile) }
                     }
             }
@@ -487,9 +488,9 @@ struct ServersSection: View {
         case .needsAuth: return "needs authentication"
         case .failed: return "not connected"
         case .unknown: return nil
-        case .connected:
+        case .connected, .notChecked:
             guard let d = runner.lastSync(s.name) else { return "never synced" }
-            return "synced \(d.formatted(.relative(presentation: .named)))"
+            return "synced \(d.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)))"
         }
     }
 }

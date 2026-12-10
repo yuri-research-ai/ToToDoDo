@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- Sources: servers that `claude mcp list` reports as “Not checked” (stdio servers outside a trusted folder, e.g. youtrack, nebius) are usable — they appear in Sync and can be scheduled.
+- Zoomed text scales evenly in sidebars (titles no longer stay small while subtitles grow); shorter “synced …” labels.
+- Agent window: run details in a smaller size.
+
 ## 0.4.2
 
 - Sources: every MCP server available to the agent (from `claude mcp list`) is listed with its status and last sync; click one to see its tasks.

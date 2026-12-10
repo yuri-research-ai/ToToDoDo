@@ -344,12 +344,14 @@ func tempDir(_ name: String = "tt") -> URL {
         claude.ai slack: https://example.invalid/mcp?key=SECRET - ✔ Connected
         plugin:slack-by-salesforce:slack: npx -y something --token abc - ! Needs authentication
         youtrack: docker run -e TOKEN=x yt - ✔ Connected
+        nebius: uvx nebius-mcp - Not checked (folder not trusted; run `claude` here)
         broken: /bin/nope - ✗ Failed to connect
         totododo: /Applications/ToToDoDo.app/Contents/MacOS/ToToDoDo mcp-stdio - ✔ Connected
         """
         let list = McpCatalog.parse(out)
-        #expect(list.map(\.name) == ["claude.ai slack", "plugin:slack-by-salesforce:slack", "youtrack", "broken"])
-        #expect(list.map(\.status) == [.connected, .needsAuth, .connected, .failed])
+        #expect(list.map(\.name) == ["claude.ai slack", "plugin:slack-by-salesforce:slack", "youtrack", "nebius", "broken"])
+        #expect(list.map(\.status) == [.connected, .needsAuth, .connected, .notChecked, .failed])
+        #expect(list.filter(\.status.usable).map(\.name) == ["claude.ai slack", "youtrack", "nebius"])
         #expect(!String(describing: list).contains("SECRET"))
         #expect(list[0].toolPrefix == "mcp__claude_ai_slack__")
         #expect(list[1].toolPrefix == "mcp__plugin_slack-by-salesforce_slack__")

@@ -5,7 +5,11 @@ import MCPServer
 
 public struct McpServerEntry: Codable, Equatable, Identifiable, Sendable, Hashable {
     public enum Status: String, Codable, Sendable {
-        case connected, needsAuth = "needs_auth", failed, unknown
+        /// `claude mcp list` skips health checks for stdio servers in an untrusted
+        /// folder ("Not checked"); they still load in agent runs, so they are usable.
+        case connected, notChecked = "not_checked", needsAuth = "needs_auth", failed, unknown
+
+        public var usable: Bool { self == .connected || self == .notChecked }
     }
 
     public var name: String
@@ -80,7 +84,8 @@ public final class McpCatalog: ObservableObject {
         }
     }
 
-    public var connected: [McpServerEntry] { servers.filter { $0.status == .connected } }
+    /// Servers a sync can use.
+    public var connected: [McpServerEntry] { servers.filter(\.status.usable) }
 
     public func server(_ name: String) -> McpServerEntry? { servers.first { $0.name == name } }
 
@@ -93,7 +98,8 @@ public final class McpCatalog: ObservableObject {
             guard !name.isEmpty, !ignored.contains(name), let dash = line.range(of: " - ", options: .backwards) else { continue }
             let tail = line[dash.upperBound...].lowercased()
             let status: McpServerEntry.Status
-            if tail.contains("connected") && !tail.contains("failed") { status = .connected }
+            if tail.contains("not checked") { status = .notChecked }
+            else if tail.contains("connected") && !tail.contains("failed") { status = .connected }
             else if tail.contains("auth") { status = .needsAuth }
             else if tail.contains("fail") || tail.contains("error") { status = .failed }
             else { status = .unknown }

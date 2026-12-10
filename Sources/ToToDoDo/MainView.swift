@@ -140,8 +140,10 @@ struct SidebarRow: View {
         HStack {
             Label {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(item.title)
-                    if let subtitle { Text(subtitle).sFont(.caption2).foregroundStyle(.secondary) }
+                    // Sidebar lists ignore the environment font, so size titles explicitly
+                    // to keep them in step with the subtitles when text is zoomed.
+                    Text(item.title).sFont(.body).lineLimit(1)
+                    if let subtitle { Text(subtitle).sFont(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                 }
             } icon: {
                 Image(systemName: item.icon).foregroundStyle(item == .today ? .yellow : .accentColor)
