@@ -211,6 +211,20 @@ public final class AgentRunner: ObservableObject {
                            prompt: AgentPrompts.processMaterial.text + "\n\nMaterial id: `\(m.id)`\n", materialID: m.id))
     }
 
+    /// A free-form prompt from the Agent window. Returns the run id.
+    @discardableResult
+    public func runPrompt(_ text: String, workingDirectory: String? = nil) -> String? {
+        guard let p = profile else { return nil }
+        let ask = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ask.isEmpty else { return nil }
+        let first = ask.split(separator: "\n").first.map(String.init) ?? ask
+        let title = first.count > 80 ? String(first.prefix(78)) + "…" : first
+        let r = RunRequest(profileID: p.id, trigger: "prompt", title: title, prompt: "# \(title)\n\n\(ask)\n",
+                           workingDirectory: workingDirectory)
+        enqueue(r)
+        return r.id
+    }
+
     /// Delegate to Agent: the task's text and links become the assignment.
     /// `instructions`: what the user typed in the Delegate sheet (may be empty).
     public func assign(_ task: TaskItem, instructions: String = "", workingDirectory: String? = nil) {

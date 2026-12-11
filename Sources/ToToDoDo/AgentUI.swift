@@ -42,8 +42,11 @@ struct AgentWindow: View {
                     HistoryRunView(record: r)
                 } else {
                     ContentUnavailableView("The agent is not running", systemImage: "sparkles",
-                                           description: Text("Runs start after actions in the list, from Sync, and from Delegate to agent."))
+                                           description: Text("Write a prompt below, or start runs from Sync, Delegate to Agent and actions in the list."))
                 }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PromptComposer { selected = nil }
             }
         }
         .toolbar {
@@ -84,6 +87,7 @@ enum RunTitle {
         switch r.trigger {
         case "outbox": return "Close in sources"
         case "assign": return "Delegated task"
+        case "prompt": return "Prompt"
         default: return r.trigger
         }
     }
@@ -285,6 +289,61 @@ struct AgentStatusButton: View {
             }
         }
         .help(runner.isWaitingForPermission ? "Agent is waiting for you" : runner.isBusy ? "Agent is working" : "Agent window")
+    }
+}
+
+/// Free-form prompt at the bottom of the Agent window.
+struct PromptComposer: View {
+    @EnvironmentObject var runner: AgentRunner
+    /// Called after a run is queued (e.g. to show the live run).
+    var onStart: () -> Void = {}
+    @LocalState private var prompt = ""
+    @LocalState private var workdir: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $prompt)
+                    .sFont(.body)
+                    .focused($focused)
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+                if prompt.isEmpty {
+                    Text("Ask the agent anything — it has your task list (totododo) and your MCP servers…")
+                        .sFont(.body).foregroundStyle(.tertiary)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(minHeight: 60, maxHeight: 160)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+            HStack {
+                WorkdirPicker(path: $workdir, defaultLabel: "Profile folder: \(WorkdirPicker.label(runner.profile?.workingDirectory ?? ""))")
+                    .frame(maxWidth: 280)
+                if let p = runner.profile { Text(p.name).sFont(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                if runner.isBusy { Text("Queued after the current run").sFont(.caption).foregroundStyle(.secondary) }
+                Button("Run") { run() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(runner.profile == nil || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("⌘↩")
+            }
+        }
+        .padding(10)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    func run() {
+        if let workdir { RecentWorkdirs.add(workdir) }
+        guard runner.runPrompt(prompt, workingDirectory: workdir) != nil else { return }
+        Log.shared.info(.ui, "agent prompt", ["chars": .int(prompt.count)])
+        prompt = ""
+        onStart()
     }
 }
 

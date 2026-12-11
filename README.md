@@ -68,7 +68,8 @@ The app starts the agent itself (Claude Code, opencode via ACP, or any command):
 - from **Sync** and on a schedule (Settings → Agent) — imports from every MCP server Claude Code
   has (YouTrack, Slack, Google and generic ones);
 - from **Delegate to Agent** on a task — you write what the agent should do and can pick the
-  folder it runs in.
+  folder it runs in;
+- from the prompt box in the Agent window — any request (⌘↩ runs it).
 
 The Agent window shows the steps live. Agents run in `~/totododo-agent` by default: its
 `CLAUDE.md` applies to every run, and **Always allow** rules are also saved in its

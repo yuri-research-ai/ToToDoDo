@@ -234,6 +234,17 @@ func tempDir(_ name: String = "tt") -> URL {
         #expect(r.history.filter { $0.status == .succeeded }.count == 3)
     }
 
+    @Test func freePromptRuns() async throws {
+        let p = HarnessProfile(id: "echo", name: "echo", kind: .custom, command: "/bin/echo", allowedTools: [])
+        let r = try runner(p)
+        #expect(r.runPrompt("   ") == nil)
+        let id = try #require(r.runPrompt("Summarise my P0 tasks\nand more"))
+        try await waitIdle(r)
+        let rec = try #require(r.history.first { $0.id == id })
+        #expect(rec.trigger == "prompt" && rec.status == .succeeded)
+        #expect(rec.prompt.contains("# Summarise my P0 tasks"))
+    }
+
     @Test func unackedOutboxIsMarkedFailed() async throws {
         // A fake agent that claims outbox items through the store and exits without ack.
         let p = HarnessProfile(id: "echo", name: "echo", kind: .custom, command: "/bin/echo", allowedTools: [])
