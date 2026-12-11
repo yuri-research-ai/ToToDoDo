@@ -254,9 +254,7 @@ struct LinkRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                SourceChip(link: link)
-                if let t = link.externalTitle { Text(t).lineLimit(1).foregroundStyle(.secondary) }
-                Spacer()
+                SourceChip(link: link, detailed: true)
                 Button { model.removeLink(link) } label: { Image(systemName: "minus.circle") }
                     .buttonStyle(.borderless).help("Unlink")
             }

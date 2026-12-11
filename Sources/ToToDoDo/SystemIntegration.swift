@@ -194,3 +194,42 @@ enum DockPolicy {
         }
     }
 }
+
+/// Finds the YouTrack address from the user's Claude Code MCP config (`~/.claude.json`):
+/// a server whose name contains "youtrack", its `YOUTRACK_URL`/`*_URL` env or `url`.
+/// Only scheme and host are kept; tokens and other values are never read into the app.
+enum YouTrackBase {
+    static func detect() -> String? {
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
+        guard let d = try? Data(contentsOf: url), let root = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        var scopes: [[String: Any]] = []
+        if let s = root["mcpServers"] as? [String: Any] { scopes.append(s) }
+        for case let p as [String: Any] in (root["projects"] as? [String: Any])?.values.map({ $0 }) ?? [] {
+            if let s = p["mcpServers"] as? [String: Any] { scopes.append(s) }
+        }
+        for servers in scopes {
+            for (name, value) in servers where name.lowercased().contains("youtrack") {
+                guard let cfg = value as? [String: Any] else { continue }
+                var candidates: [String] = []
+                if let env = cfg["env"] as? [String: Any] {
+                    for (k, v) in env where k.uppercased().hasSuffix("_URL") { if let s = v as? String { candidates.append(s) } }
+                }
+                if let u = cfg["url"] as? String { candidates.append(u) }
+                for c in candidates {
+                    if let u = URL(string: c), let scheme = u.scheme, ["http", "https"].contains(scheme), let host = u.host {
+                        return "\(scheme)://\(host)" + (u.port.map { ":\($0)" } ?? "")
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Fills the setting once if it is empty.
+    static func fillIfEmpty() {
+        let key = "youtrackBaseURL"
+        guard (UserDefaults.standard.string(forKey: key) ?? "").isEmpty, let b = detect() else { return }
+        UserDefaults.standard.set(b, forKey: key)
+        Log.shared.info(.ui, "youtrack base detected", ["url": .string(b)])
+    }
+}

@@ -417,6 +417,8 @@ enum DueFormat {
 struct SourceChip: View {
     let link: TaskLink
     var compact = false
+    /// Inspector form: the external title as a link and an open button.
+    var detailed = false
     @AppStorage("youtrackBaseURL") private var youtrackBase = ""
     @LocalState private var askBase = false
     @LocalState private var baseDraft = ""
@@ -439,15 +441,62 @@ struct SourceChip: View {
         return t.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    var body: some View {
-        Button {
-            if let u = target {
-                NSWorkspace.shared.open(u)
-            } else if link.source == .youtrack {
-                baseDraft = ""
-                askBase = true
+    func open() {
+        if let u = target {
+            NSWorkspace.shared.open(u)
+            Log.shared.info(.ui, "open link", ["source": .string(link.source.rawValue)])
+        } else if link.source == .youtrack {
+            if let b = YouTrackBase.detect() {
+                youtrackBase = b
+                if let u = URL(string: "\(b)/issue/\(link.externalID)") { NSWorkspace.shared.open(u) }
+                return
             }
-        } label: {
+            baseDraft = ""
+            askBase = true
+        }
+    }
+
+    var canOpen: Bool { target != nil || link.source == .youtrack }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            chip
+            if detailed {
+                if let t = link.externalTitle, !t.isEmpty {
+                    Button(action: open) {
+                        Text(t).lineLimit(1).truncationMode(.tail)
+                            .foregroundStyle(canOpen ? Color.accentColor : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canOpen)
+                    .onHover { inside in if canOpen { (inside ? NSCursor.pointingHand : NSCursor.arrow).set() } }
+                    .help(t)
+                }
+                Spacer(minLength: 4)
+                Button(action: open) { Image(systemName: "arrow.up.right.square") }
+                    .buttonStyle(.borderless)
+                    .disabled(!canOpen)
+                    .help("Open in \(link.source.title)")
+            }
+        }
+        .contextMenu {
+            Button("Open in \(link.source.title)", action: open).disabled(!canOpen)
+            if let u = target {
+                Button("Copy Link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(u.absoluteString, forType: .string)
+                }
+            }
+            Button("Copy ID") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(link.externalID, forType: .string)
+            }
+        }
+        .popover(isPresented: $askBase, arrowEdge: .bottom) { basePrompt }
+    }
+
+    var chip: some View {
+        Button(action: open) {
             HStack(spacing: 3) {
                 SourceIcon(source: link.source)
                 Text(link.externalID.count > 24 && compact ? String(link.externalID.prefix(22)) + "…" : link.externalID)
@@ -461,8 +510,10 @@ struct SourceChip: View {
         .buttonStyle(.plain)
         .help(target == nil && link.source == .youtrack ? "Set the YouTrack address to open issues"
               : (link.externalTitle ?? link.url ?? link.externalID) + (link.closedInSourceAt != nil ? " — closed in source" : ""))
-        .disabled(target == nil && link.source != .youtrack)
-        .popover(isPresented: $askBase, arrowEdge: .bottom) {
+        .disabled(!canOpen)
+    }
+
+    var basePrompt: some View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("YouTrack address").sFont(.headline)
                 Text("The YouTrack tools don't report the server address. Set it once and links work for every issue.")
@@ -478,7 +529,6 @@ struct SourceChip: View {
             }
             .padding(14)
             .frame(width: 380)
-        }
     }
 }
 

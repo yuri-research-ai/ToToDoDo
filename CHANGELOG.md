@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+- Sources in the inspector: the issue title is a link, an "Open in …" button, and Copy Link / Copy ID in the context menu.
+- The YouTrack address is picked up from the YouTrack MCP server config (scheme and host of its URL only), so issue links open without setup.
+- Tests log to a temporary directory instead of the app's log.
+
 ## 0.4.9
 
 - Fewer approval questions. Profile setting "Approvals": Ask for everything / Auto-approve reads (new default) / Claude auto mode (like the console).

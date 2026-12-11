@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             HotKeyCenter.shared.register(HotKeyCombo.saved)
             ReminderScheduler.shared.start(model: env.model)
             DockPolicy.start()
+            YouTrackBase.fillIfEmpty()
             ZoomKeyMonitor.start()
         }
         Log.shared.level = LogLevel(name: UserDefaults.standard.string(forKey: "logLevel") ?? "debug") ?? .debug

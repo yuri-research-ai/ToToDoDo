@@ -3,13 +3,13 @@
   <channel>
     <title>ToToDoDo</title>
     <item>
-      <title>0.4.9</title>
-      <pubDate>Thu, 10 Dec 2026 13:31:04 GMT</pubDate>
-      <sparkle:version>0.4.9</sparkle:version>
-      <sparkle:shortVersionString>0.4.9</sparkle:shortVersionString>
+      <title>0.4.10</title>
+      <pubDate>Fri, 11 Dec 2026 07:09:14 GMT</pubDate>
+      <sparkle:version>0.4.10</sparkle:version>
+      <sparkle:shortVersionString>0.4.10</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>https://github.com/yuri-research-ai/ToToDoDo/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://raw.githubusercontent.com/yuri-research-ai/ToToDoDo/main/releases/ToToDoDo_0.4.9_arm64.zip" type="application/octet-stream" sparkle:edSignature="GSCc86agWxW97Xfg8w6Rab+3mz5Wdpht66DEGeKUSSVoxctTtZfG/BJvufWXSx76xmB9olOA7+s2G2mgrVeNBg==" length="3717026" />
+      <enclosure url="https://raw.githubusercontent.com/yuri-research-ai/ToToDoDo/main/releases/ToToDoDo_0.4.10_arm64.zip" type="application/octet-stream" sparkle:edSignature="I4VELjxqVyk4f+GE0GouUOh+4Uv2mfZsX6dXT1ItbAAgRgkZelLN6wfMev3LPiVncPDlWdrAvYq8XnwRjuyLDQ==" length="3730764" />
     </item>
   </channel>
 </rss>
