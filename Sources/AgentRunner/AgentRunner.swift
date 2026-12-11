@@ -284,11 +284,6 @@ public final class AgentRunner: ObservableObject {
         }
     }
 
-    var workRoot: URL {
-        let u = AppPaths.dataDirectory.appendingPathComponent("agent-workdir", isDirectory: true)
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
-        return u
-    }
 
     static func header(_ r: RunRequest) -> String {
         """
@@ -320,7 +315,7 @@ public final class AgentRunner: ObservableObject {
                                                 "prompt": .string(r.prompt)], trace: r.traceID)
 
         let dir = r.workingDirectory ?? profile.workingDirectory
-        let cwd = dir.isEmpty ? workRoot : URL(fileURLWithPath: (dir as NSString).expandingTildeInPath, isDirectory: true)
+        let cwd = AgentFolder.resolve(dir)
         if !dir.isEmpty, !FileManager.default.fileExists(atPath: cwd.path) {
             Log.shared.warn(.agent, "workdir missing", ["cwd": .string(cwd.path)], trace: r.traceID)
         }

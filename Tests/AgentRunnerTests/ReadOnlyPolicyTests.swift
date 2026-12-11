@@ -55,3 +55,28 @@ import Testing
         #expect(HarnessProfile.rule(tool: "Bash", argument: "python3 x.py") == "Bash(python3 x.py)")
     }
 }
+
+import Foundation
+
+@Suite struct AgentFolderTests {
+    @Test func defaultFolderNeverInHomeDuringTests() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("totododo-agent").path
+        #expect(AgentFolder.defaultURL.path != home)
+    }
+
+    @Test func folderSettingsKeepOtherKeys() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tt-folder-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let f = dir.appendingPathComponent(".claude/settings.local.json")
+        try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"model":"x","permissions":{"deny":["Bash(rm:*)"],"allow":["Read"]}}"#.utf8).write(to: f)
+        ClaudeFolderSettings.add("Bash(git log:*)", in: dir)
+        ClaudeFolderSettings.add("Bash(git log:*)", in: dir)
+        #expect(ClaudeFolderSettings.allowRules(in: dir) == ["Read", "Bash(git log:*)"])
+        ClaudeFolderSettings.remove("Read", in: dir)
+        let o = try JSONSerialization.jsonObject(with: Data(contentsOf: f)) as! [String: Any]
+        #expect(o["model"] as? String == "x")
+        #expect((o["permissions"] as? [String: Any])?["deny"] as? [String] == ["Bash(rm:*)"])
+        #expect(ClaudeFolderSettings.allowRules(in: dir) == ["Bash(git log:*)"])
+    }
+}

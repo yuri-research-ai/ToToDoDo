@@ -1,3 +1,4 @@
+import AgentRunner
 import AppKit
 import SwiftUI
 
@@ -35,13 +36,13 @@ enum RecentWorkdirs {
 }
 
 /// Folder menu: an optional default, recent folders, and Choose….
-/// `path == nil` means "use the default" (only when `defaultLabel` is set); "" means the private empty folder.
+/// `path == nil` means "use the default" (only when `defaultLabel` is set); "" means the agent folder (~/totododo-agent).
 struct WorkdirPicker: View {
     @Binding var path: String?
     /// Title of the "use the profile's folder" entry; nil hides it.
     var defaultLabel: String?
 
-    static func label(_ p: String) -> String { p.isEmpty ? "Private empty folder" : p }
+    static func label(_ p: String) -> String { p.isEmpty ? "Agent folder (\(AgentFolder.displayPath))" : p }
 
     var current: String {
         if let path { return Self.label(path) }
@@ -54,7 +55,7 @@ struct WorkdirPicker: View {
                 Button(defaultLabel) { path = nil }
                 Divider()
             }
-            Button("Private empty folder") { path = "" }
+            Button(Self.label("")) { path = "" }
             let recents = RecentWorkdirs.all
             if !recents.isEmpty {
                 Section("Recent") {

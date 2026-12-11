@@ -42,7 +42,7 @@ public struct HarnessProfile: Codable, Equatable, Identifiable, Sendable {
     public var kind: HarnessKind
     /// Executable and fixed arguments, e.g. `claude`, `opencode acp`, `my-agent --flag`.
     public var command: String
-    /// Empty: a private empty directory, so no project CLAUDE.md or settings leak in.
+    /// Empty: the agent folder (`~/totododo-agent`, see `AgentFolder`).
     public var workingDirectory: String
     /// Tool rules that run without asking. Grows with "Always allow"; revocable in settings.
     public var allowedTools: [String]
@@ -176,7 +176,9 @@ public final class ProfileStore: @unchecked Sendable {
     }
 
     public func allowAlways(profile id: String, rule: String) {
-        guard var p = get(id), !p.allowedTools.contains(rule) else { return }
+        guard var p = get(id) else { return }
+        mirror(p) { ClaudeFolderSettings.add(rule, in: $0) }
+        guard !p.allowedTools.contains(rule) else { return }
         p.allowedTools.append(rule)
         save(p)
         Log.shared.info(.permission, "rule added", ["profile": .string(id), "rule": .string(rule)])
@@ -186,7 +188,20 @@ public final class ProfileStore: @unchecked Sendable {
         guard var p = get(id) else { return }
         p.allowedTools.removeAll { $0 == rule }
         save(p)
+        mirror(p) { ClaudeFolderSettings.remove(rule, in: $0) }
         Log.shared.info(.permission, "rule revoked", ["profile": .string(id), "rule": .string(rule)])
+    }
+
+    /// Claude Code profiles in the agent folder keep their rules in its
+    /// `.claude/settings.local.json` too (never in a folder the user picked).
+    private func mirror(_ p: HarnessProfile, _ f: (URL) -> Void) {
+        guard p.kind == .claudeCode, p.workingDirectory.isEmpty else { return }
+        f(AgentFolder.ensureDefault())
+    }
+
+    /// Copies existing rules of Claude Code profiles into the agent folder settings.
+    public func syncFolderRules() {
+        for p in all() { mirror(p) { dir in p.allowedTools.forEach { ClaudeFolderSettings.add($0, in: dir) } } }
     }
 
     private func write(_ list: [HarnessProfile]) {

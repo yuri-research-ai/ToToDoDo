@@ -492,13 +492,20 @@ struct ProfileEditor: View {
             TextField("Command", text: $profile.command, prompt: Text("claude / opencode acp / path"))
             LabeledContent("Working directory") {
                 HStack {
-                    TextField("", text: $profile.workingDirectory, prompt: Text("empty — a private empty folder")).labelsHidden()
+                    TextField("", text: $profile.workingDirectory, prompt: Text("empty — \(AgentFolder.displayPath)")).labelsHidden()
                     Button("Choose…") {
                         if let p = RecentWorkdirs.choose(startingAt: profile.workingDirectory) { profile.workingDirectory = p }
                     }
                 }
             }
-            Text("MCP servers added with local or project scope (claude mcp add -s local) load only in their folder. Set it here to use them, e.g. ~.")
+            HStack {
+                Text("Empty: \(AgentFolder.displayPath). Its CLAUDE.md applies to every run, and Always allow rules are saved in its .claude/settings.local.json, so they also work when you run claude there. MCP servers added with local/project scope load only in their own folder.")
+                    .sFont(.caption).foregroundStyle(.secondary)
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([AgentFolder.resolve(profile.workingDirectory)])
+                }
+                .buttonStyle(.link).sFont(.caption)
+            }
                 .sFont(.caption).foregroundStyle(.secondary)
             if profile.kind == .claudeCode { TextField("Model", text: $profile.model, prompt: Text("default")) }
             Picker("Approvals", selection: $profile.approval) {

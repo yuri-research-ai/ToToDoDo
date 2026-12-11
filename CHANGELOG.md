@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.11
+
+- Agent folder `~/totododo-agent` is the default working directory (instead of a hidden empty folder). Its CLAUDE.md applies to every run.
+- "Always allow" rules of Claude Code profiles are also saved in `~/totododo-agent/.claude/settings.local.json` (Revoke removes them), so they work when you run `claude` there too. Existing rules are copied once.
+
 ## 0.4.10
 
 - Sources in the inspector: the issue title is a link, an "Open in …" button, and Copy Link / Copy ID in the context menu.

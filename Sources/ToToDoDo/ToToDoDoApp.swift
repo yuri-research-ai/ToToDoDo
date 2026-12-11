@@ -67,6 +67,11 @@ final class AppEnvironment {
         // Pending outbox from a previous session.
         runner.outboxChanged()
         scheduler.start()
+        AgentFolder.ensureDefault()
+        if !UserDefaults.standard.bool(forKey: "agentFolderRulesSynced") {
+            profiles.syncFolderRules()
+            UserDefaults.standard.set(true, forKey: "agentFolderRulesSynced")
+        }
         runner.catalog.refresh(profile: runner.profile)
 
         let n = Notifier.shared
