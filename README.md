@@ -2,7 +2,7 @@
 
 One list on macOS for the tasks spread across YouTrack, Slack, Google Docs and other places.
 AI agents (Claude Code, opencode, …) add tasks through a local MCP server and close them in
-the source when you close them in the app. The original design is in [PLAN.md](PLAN.md).
+the source when you close them in the app. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 Apple Silicon (arm64) only, macOS 14+.
 
