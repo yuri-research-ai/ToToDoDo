@@ -134,11 +134,13 @@ func makeStore(clock: Clock = Clock()) throws -> TaskStore {
         #expect(try s.tasks().count == 3)
     }
 
-    @Test func linkBelongsToOneTask() throws {
+    @Test func oneTaskMirrorsALink() throws {
         let s = try makeStore()
         let a = try s.create(TaskItem(title: "a"), links: [LinkDraft(source: .slack, externalID: "C1/123")])
         let b = try s.create(TaskItem(title: "b"))
-        #expect(throws: StoreError.self) { try s.addLink(taskID: b.id, LinkDraft(source: .slack, externalID: "C1/123")) }
+        // A second task links it as related; the first stays the one found by the link.
+        #expect(try s.addLink(taskID: b.id, LinkDraft(source: .slack, externalID: "C1/123")).links.first?.primary == false)
+        #expect(try s.task(source: .slack, externalID: "C1/123")?.id == a.id)
         let a2 = try s.addLink(taskID: a.id, LinkDraft(source: .slack, externalID: "C1/123", externalTitle: "msg"))
         #expect(a2.links.count == 1)
         #expect(a2.links[0].externalTitle == "msg")
@@ -363,5 +365,55 @@ func makeStore(clock: Clock = Clock()) throws -> TaskStore {
         #expect(try store.task(id: t.id)!.isInToday(now: now))
         _ = try store.update(id: t.id, TaskPatch(startAt: .some(nil)))
         #expect(try store.task(id: t.id)?.startAt == nil)
+    }
+}
+
+@Suite struct RelatedLinkTests {
+    @Test func severalTasksLinkOneIssue() throws {
+        let store = try makeStore()
+        let parent = try store.upsert(link: LinkDraft(source: .youtrack, externalID: "IS-163"), title: "Parent", notes: nil, priority: nil,
+                                      dueAt: nil, project: nil, tags: nil, status: nil, actor: "agent").task
+        let sub1 = try store.create(TaskItem(title: "step 1"), links: [LinkDraft(source: .youtrack, externalID: "IS-163")])
+        var sub2 = try store.create(TaskItem(title: "step 2"))
+        sub2 = try store.addLink(taskID: sub2.id, LinkDraft(source: .youtrack, externalID: "IS-163"))
+        #expect(parent.links.first?.primary == true)
+        #expect(sub1.links.first?.primary == false)
+        #expect(sub2.links.first?.primary == false)
+
+        // Sync finds and updates only the primary task.
+        let r = try store.upsert(link: LinkDraft(source: .youtrack, externalID: "IS-163"), title: "Parent renamed", notes: nil, priority: nil,
+                                 dueAt: nil, project: nil, tags: nil, status: nil, actor: "agent")
+        #expect(!r.created && r.task.id == parent.id)
+        #expect(try store.task(id: sub1.id)?.title == "step 1")
+
+        // Closing a subtask does not ask to close the issue; closing the parent does.
+        _ = try store.update(id: sub1.id, TaskPatch(status: .done))
+        #expect(try store.outbox(taskID: sub1.id).isEmpty)
+        _ = try store.update(id: parent.id, TaskPatch(status: .done))
+        #expect(try store.outbox(taskID: parent.id).map(\.action) == [.close])
+
+        // The issue disappearing from the source touches only the primary.
+        let affected = try store.syncReport(source: .youtrack, openExternalIDs: [], actor: "agent")
+        #expect(!affected.contains { $0.id == sub2.id })
+        #expect(try store.task(id: sub2.id)?.links.first?.closedInSourceAt == nil)
+    }
+
+    @Test func migratesV4Links() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("tt-\(UUID().uuidString).sqlite").path
+        defer { for s in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + s) } }
+        do {
+            let db = try Database(path: path)
+            try db.exec(TaskStore.schemaV1)
+            try db.exec(TaskStore.schemaV2)
+            try db.exec("ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'bau'; ALTER TABLE tasks ADD COLUMN start_at REAL;")
+            try db.setUserVersion(4)
+            _ = try db.run("INSERT INTO tasks (id, title, notes, status, priority, priority_locked, today, sort_key, tags, created_by, created_at, updated_at) VALUES ('t1','old','', 'todo', 2, 0, 0, 'm', '[]', 'user', 0, 0)")
+            _ = try db.run("INSERT INTO task_links (id, task_id, source, external_id) VALUES ('l1','t1','youtrack','IS-1')")
+        }
+        let s = try TaskStore(path: path)
+        let t = try #require(try s.task(source: .youtrack, externalID: "IS-1"))
+        #expect(t.id == "t1" && t.links.first?.primary == true)
+        let sub = try s.create(TaskItem(title: "sub"), links: [LinkDraft(source: .youtrack, externalID: "IS-1")])
+        #expect(sub.links.first?.primary == false)
     }
 }

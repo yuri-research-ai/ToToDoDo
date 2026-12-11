@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.12
+
+- Several tasks can link the same external item (e.g. a decomposition of one YouTrack issue). One task mirrors it (primary: sync updates it, closing it closes the issue); the others are related and are never synced or closed in the source. No more "link belongs to task" conflicts.
+- MCP links report `role` (primary / related).
+
 ## 0.4.11
 
 - Agent folder `~/totododo-agent` is the default working directory (instead of a hidden empty folder). Its CLAUDE.md applies to every run.

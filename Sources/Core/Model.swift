@@ -58,9 +58,15 @@ public struct TaskLink: Codable, Equatable, Identifiable, Sendable, Hashable {
     /// Set when the source no longer lists the item as open (sync_report) or the
     /// agent confirmed closing it there.
     public var closedInSourceAt: Date?
+    /// The task that mirrors the external item: sync updates it and closing it closes the item.
+    /// Other tasks may link the same item as related (e.g. subtasks of one issue); those
+    /// are never synced or closed in the source.
+    public var primary: Bool
 
     public init(id: String = ULID.make(), taskID: String, source: LinkSource, externalID: String, url: String? = nil,
-                externalTitle: String? = nil, externalStatus: String? = nil, lastSeenAt: Date? = nil, closedInSourceAt: Date? = nil) {
+                externalTitle: String? = nil, externalStatus: String? = nil, lastSeenAt: Date? = nil, closedInSourceAt: Date? = nil,
+                primary: Bool = true) {
+        self.primary = primary
         self.id = id
         self.taskID = taskID
         self.source = source
@@ -70,6 +76,20 @@ public struct TaskLink: Codable, Equatable, Identifiable, Sendable, Hashable {
         self.externalStatus = externalStatus
         self.lastSeenAt = lastSeenAt
         self.closedInSourceAt = closedInSourceAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        taskID = try c.decode(String.self, forKey: .taskID)
+        source = try c.decode(LinkSource.self, forKey: .source)
+        externalID = try c.decode(String.self, forKey: .externalID)
+        url = try c.decodeIfPresent(String.self, forKey: .url)
+        externalTitle = try c.decodeIfPresent(String.self, forKey: .externalTitle)
+        externalStatus = try c.decodeIfPresent(String.self, forKey: .externalStatus)
+        lastSeenAt = try c.decodeIfPresent(Date.self, forKey: .lastSeenAt)
+        closedInSourceAt = try c.decodeIfPresent(Date.self, forKey: .closedInSourceAt)
+        primary = try c.decodeIfPresent(Bool.self, forKey: .primary) ?? true
     }
 }
 

@@ -91,6 +91,7 @@ enum Encode {
             "external_title": .of(l.externalTitle),
             "external_status": .of(l.externalStatus),
             "closed_in_source": .bool(l.closedInSourceAt != nil),
+            "role": .string(l.primary ? "primary" : "related"),
             "last_seen_at": DateCodec.iso(l.lastSeenAt),
         ]
     }
@@ -417,7 +418,7 @@ public enum TaskTools {
             },
             MCPTool(
                 name: "add_link",
-                description: "Attach an external object (issue, message, document) to a task. A given (source, external_id) can belong to one task only.",
+                description: "Attach an external object (issue, message, document) to a task. One task mirrors an object (role primary: upsert/sync update it, closing it closes the object); further tasks linking the same object get role related (e.g. subtasks of an issue) and are never synced or closed in the source.",
                 inputSchema: obj([
                     "task_id": ["type": "string"],
                     "source": ["type": "string", "enum": sourceEnum],

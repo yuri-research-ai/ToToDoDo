@@ -221,6 +221,30 @@ public final class TaskStore: @unchecked Sendable {
     );
     """
 
+    /// One primary link per external item; any number of related links.
+    static let schemaV5 = """
+    CREATE TABLE task_links_v5 (
+      id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      source TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      url TEXT,
+      external_title TEXT,
+      external_status TEXT,
+      last_seen_at REAL,
+      closed_in_source_at REAL,
+      is_primary INTEGER NOT NULL DEFAULT 1
+    );
+    INSERT INTO task_links_v5 (id, task_id, source, external_id, url, external_title, external_status, last_seen_at, closed_in_source_at, is_primary)
+      SELECT id, task_id, source, external_id, url, external_title, external_status, last_seen_at, closed_in_source_at, 1
+      FROM task_links ORDER BY rowid;
+    DROP TABLE task_links;
+    ALTER TABLE task_links_v5 RENAME TO task_links;
+    CREATE INDEX task_links_task ON task_links(task_id);
+    CREATE INDEX task_links_ext ON task_links(source, external_id);
+    CREATE UNIQUE INDEX task_links_primary ON task_links(source, external_id) WHERE is_primary = 1;
+    """
+
     private func migrate() throws {
         try locked {
             let v = db.userVersion
@@ -251,6 +275,13 @@ public final class TaskStore: @unchecked Sendable {
                     try db.setUserVersion(4)
                 }
                 Log.shared.info(.db, "migrated", ["from": 3, "to": 4])
+            }
+            if db.userVersion < 5 {
+                try db.transaction {
+                    try db.exec(Self.schemaV5)
+                    try db.setUserVersion(5)
+                }
+                Log.shared.info(.db, "migrated", ["from": 4, "to": 5])
             }
         }
     }
@@ -292,7 +323,8 @@ public final class TaskStore: @unchecked Sendable {
             externalTitle: r["external_title"].string,
             externalStatus: r["external_status"].string,
             lastSeenAt: r["last_seen_at"].date,
-            closedInSourceAt: r["closed_in_source_at"].date
+            closedInSourceAt: r["closed_in_source_at"].date,
+            primary: r["is_primary"].int.map { $0 != 0 } ?? true
         )
     }
 
@@ -325,7 +357,7 @@ public final class TaskStore: @unchecked Sendable {
 
     public func task(source: LinkSource, externalID: String) throws -> TaskItem? {
         let tid: String? = try locked {
-            try db.query("SELECT task_id FROM task_links WHERE source = ? AND external_id = ?", source.rawValue, externalID)
+            try db.query("SELECT task_id FROM task_links WHERE source = ? AND external_id = ? AND is_primary = 1", source.rawValue, externalID)
                 .first?["task_id"].string
         }
         guard let tid else { return nil }
@@ -420,9 +452,14 @@ public final class TaskStore: @unchecked Sendable {
 
     private func insertLink(_ l: TaskLink) throws {
         try db.run("""
-            INSERT INTO task_links (id, task_id, source, external_id, url, external_title, external_status, last_seen_at, closed_in_source_at)
-            VALUES (?,?,?,?,?,?,?,?,?)
-            """, [l.id, l.taskID, l.source.rawValue, l.externalID, l.url, l.externalTitle, l.externalStatus, l.lastSeenAt, l.closedInSourceAt])
+            INSERT INTO task_links (id, task_id, source, external_id, url, external_title, external_status, last_seen_at, closed_in_source_at, is_primary)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+            """, [l.id, l.taskID, l.source.rawValue, l.externalID, l.url, l.externalTitle, l.externalStatus, l.lastSeenAt, l.closedInSourceAt,
+                  l.primary])
+    }
+
+    private func primaryExists(_ source: LinkSource, _ externalID: String) throws -> Bool {
+        try !db.query("SELECT 1 FROM task_links WHERE source = ? AND external_id = ? AND is_primary = 1", source.rawValue, externalID).isEmpty
     }
 
     private func writeLink(_ l: TaskLink) throws {
@@ -459,7 +496,8 @@ public final class TaskStore: @unchecked Sendable {
     /// Side effects of a user-driven status change on the source systems.
     private func outboxForStatusChange(before: TaskItem, after: TaskItem, actor: String, trace: String?) throws {
         guard actor == Self.userActor, before.status.isOpen != after.status.isOpen else { return }
-        for link in after.links {
+        // Related links (subtasks of an item) never close or reopen it.
+        for link in after.links where link.primary {
             if !after.status.isOpen {
                 // Closing: cancel a pending reopen, otherwise ask to close in the source.
                 let n = try db.run("DELETE FROM outbox WHERE link_id = ? AND action = 'reopen' AND state = 'pending'", link.id)
@@ -579,11 +617,10 @@ public final class TaskStore: @unchecked Sendable {
             try insertRow(t)
             t.links = []
             for l in links {
-                if try !db.query("SELECT 1 FROM task_links WHERE source = ? AND external_id = ?", l.source.rawValue, l.externalID).isEmpty {
-                    throw StoreError.conflict("link \(l.source.rawValue):\(l.externalID) already belongs to another task")
-                }
+                // Already mirrored by another task: this one links it as related.
                 let link = TaskLink(taskID: t.id, source: l.source, externalID: l.externalID, url: l.url, externalTitle: l.externalTitle,
-                                    externalStatus: l.externalStatus, lastSeenAt: actor == Self.userActor ? nil : now())
+                                    externalStatus: l.externalStatus, lastSeenAt: actor == Self.userActor ? nil : now(),
+                                    primary: try !primaryExists(l.source, l.externalID))
                 try insertLink(link)
                 t.links.append(link)
             }
@@ -648,10 +685,7 @@ public final class TaskStore: @unchecked Sendable {
         let trace = trace ?? Trace.new()
         return try write("addLink") { () throws -> TaskItem in
             let before = try load(taskID)
-            if let existing = try db.query("SELECT * FROM task_links WHERE source = ? AND external_id = ?", l.source.rawValue, l.externalID).first.map(decodeLink) {
-                guard existing.taskID == taskID else {
-                    throw StoreError.conflict("link \(l.source.rawValue):\(l.externalID) belongs to task \(existing.taskID)")
-                }
+            if let existing = try db.query("SELECT * FROM task_links WHERE source = ? AND external_id = ? AND task_id = ?", l.source.rawValue, l.externalID, taskID).first.map(decodeLink) {
                 var e = existing
                 e.url = l.url ?? e.url
                 e.externalTitle = l.externalTitle ?? e.externalTitle
@@ -660,7 +694,8 @@ public final class TaskStore: @unchecked Sendable {
             } else {
                 try insertLink(TaskLink(taskID: taskID, source: l.source, externalID: l.externalID, url: l.url,
                                         externalTitle: l.externalTitle, externalStatus: l.externalStatus,
-                                        lastSeenAt: actor == Self.userActor ? nil : now()))
+                                        lastSeenAt: actor == Self.userActor ? nil : now(),
+                                        primary: try !primaryExists(l.source, l.externalID)))
             }
             let after = try load(taskID)
             try record("link", task: taskID, actor: actor, before: before, after: after, summary: "link \(l.source.title) \(l.externalID)", trace: trace)
@@ -733,7 +768,7 @@ public final class TaskStore: @unchecked Sendable {
         let trace = trace ?? Trace.new()
         return try write("syncReport") { () throws -> [TaskItem] in
             let open = Set(openExternalIDs)
-            let links = try db.query("SELECT * FROM task_links WHERE source = ?", source.rawValue).map(decodeLink)
+            let links = try db.query("SELECT * FROM task_links WHERE source = ? AND is_primary = 1", source.rawValue).map(decodeLink)
                 .filter { prefix == nil || $0.externalID.hasPrefix(prefix!) }
             var affected: [String] = []
             let t = now()
@@ -908,7 +943,9 @@ public final class TaskStore: @unchecked Sendable {
                 // Keep source-side facts that arrived since (closed_in_source etc).
                 continue
             }
-            if try db.query("SELECT 1 FROM task_links WHERE source = ? AND external_id = ?", l.source.rawValue, l.externalID).isEmpty {
+            if try db.query("SELECT 1 FROM task_links WHERE id = ?", l.id).isEmpty {
+                var l = l
+                if l.primary, try primaryExists(l.source, l.externalID) { l.primary = false }
                 try insertLink(l)
             }
         }

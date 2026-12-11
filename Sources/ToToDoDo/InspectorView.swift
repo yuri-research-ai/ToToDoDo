@@ -258,6 +258,10 @@ struct LinkRow: View {
                 Button { model.removeLink(link) } label: { Image(systemName: "minus.circle") }
                     .buttonStyle(.borderless).help("Unlink")
             }
+            if !link.primary {
+                Text("Related — another task mirrors \(link.externalID); closing this one won't close it in \(link.source.title).")
+                    .sFont(.caption).foregroundStyle(.secondary)
+            }
             if let c = link.closedInSourceAt {
                 Text("Closed in \(link.source.title) \(c.formatted(date: .abbreviated, time: .shortened))")
                     .sFont(.caption).foregroundStyle(.green)
