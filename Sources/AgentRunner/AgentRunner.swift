@@ -34,7 +34,7 @@ public struct RunRequest: Identifiable, Equatable, Sendable {
     }
 }
 
-/// The run in progress, observed by the "Агент" window.
+/// The run in progress, observed by the Agent window.
 @MainActor
 public final class LiveRun: ObservableObject, Identifiable {
     public let request: RunRequest
@@ -166,7 +166,7 @@ public final class AgentRunner: ObservableObject {
         enqueue(RunRequest(profileID: p.id, trigger: "outbox", title: "Close in sources", prompt: AgentPrompts.processOutbox.text))
     }
 
-    /// "Синхронизировать": all sources, or one.
+    /// Sync: all sources, or one.
     /// "Sync": every connected MCP server, or the servers behind one link source.
     public func sync(_ source: LinkSource? = nil, trigger: String = "sync") {
         let servers = catalog.connected.filter { s in
@@ -202,7 +202,7 @@ public final class AgentRunner: ObservableObject {
         return ""
     }
 
-    /// "Обработать" on a material: minutes and proposed action items.
+    /// Process on a material: minutes and proposed action items.
     public func processMaterial(_ m: SourceMaterial) {
         guard let p = profile else { return }
         if queue.contains(where: { $0.materialID == m.id }) || active?.materialID == m.id { return }
@@ -211,7 +211,7 @@ public final class AgentRunner: ObservableObject {
                            prompt: AgentPrompts.processMaterial.text + "\n\nMaterial id: `\(m.id)`\n", materialID: m.id))
     }
 
-    /// "Поручить агенту": the task's text and links become the assignment.
+    /// Delegate to Agent: the task's text and links become the assignment.
     /// `instructions`: what the user typed in the Delegate sheet (may be empty).
     public func assign(_ task: TaskItem, instructions: String = "", workingDirectory: String? = nil) {
         guard let p = profile else { return }

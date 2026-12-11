@@ -84,5 +84,5 @@ cat <<EOF
 
 Next:
   - Further updates install themselves (Settings > Updates).
-  - Connect an AI agent: ToToDoDo > Подключить AI.
+  - Connect an AI agent: ToToDoDo > Connect AI.
 EOF

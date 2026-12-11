@@ -1,6 +1,6 @@
 import Foundation
 
-/// Parses quick-entry text: `Позвонить Пете !1 #работа @завтра https://…`.
+/// Parses quick-entry text: `Call Pete !1 #work @tomorrow https://…` (Russian date words work too).
 ///
 /// - `!0`…`!3` (or `!p0`…) — priority
 /// - `#tag` — tag

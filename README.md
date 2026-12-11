@@ -1,86 +1,118 @@
 # ToToDoDo
 
-Все задачи из YouTrack, Slack, Google Docs и других мест в одном списке на macOS.
-AI-агенты (Claude Code, opencode, …) кладут задачи через локальный MCP-сервер и
-закрывают их в источнике, когда вы закрываете их в приложении. Подробности — в [PLAN.md](PLAN.md).
+One list on macOS for the tasks spread across YouTrack, Slack, Google Docs and other places.
+AI agents (Claude Code, opencode, …) add tasks through a local MCP server and close them in
+the source when you close them in the app. The original design is in [PLAN.md](PLAN.md).
 
-Только Apple Silicon (arm64), macOS 14+.
+Apple Silicon (arm64) only, macOS 14+.
 
-## Установка
+## Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/yuri-research-ai/ToToDoDo/main/install.sh | bash
 ```
 
-Скрипт скачивает DMG из `releases/`, сверяет SHA-256, кладёт `ToToDoDo.app` в
-`/Applications` и запускает. `sudo` не нужен. Данные сохраняются при переустановке.
+The script downloads the DMG from `releases/`, checks its SHA-256, puts `ToToDoDo.app` in
+`/Applications` and starts it. No `sudo`. Your data survives a reinstall.
 
 ### Gatekeeper
 
-Приложение подписано ad-hoc (без Developer ID). Установщик снимает карантин сам. Если
-скачали DMG вручную и macOS не даёт открыть: System Settings → Privacy & Security →
-**Open Anyway**, или
+The app is signed ad-hoc (no Developer ID). The installer removes the quarantine flag itself. If
+you downloaded the DMG by hand and macOS refuses to open it: System Settings → Privacy & Security →
+**Open Anyway**, or
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/ToToDoDo.app
 ```
 
-## Обновление
+## Updates
 
-Приложение проверяет обновления при запуске и каждые 4 часа, скачивает и проверяет
-подпись в фоне и ставит обновление при выходе. Если обновление готово, вверху окна и в
-менюбаре есть кнопка «Перезапустить». Отключить: Настройки → Обновления.
+The app checks for updates at launch and every 4 hours, downloads and verifies the signature in
+the background and installs on quit. When an update is ready, a **Restart** button appears at the
+top of the window and in the menu bar. Turn it off in Settings → Updates.
 
-Повторный запуск `install.sh` тоже обновляет до последней версии.
+Running `install.sh` again also updates to the latest version.
 
-## Сборка
+## Using it
 
-Нужны только Command Line Tools (Xcode не требуется).
+- **Lists.** Inbox (new items from agents and other apps, waiting for triage), Today (flagged,
+  started, due today or overdue), Upcoming, Waiting, All, Done; Kind (BaU / Research), MCP
+  servers, links and projects.
+- **Views.** List grouped by priority P0–P3, Board by status, Calendar by due and start date
+  (⌥⌘1/2/3). Drag tasks between groups, onto the sidebar or onto calendar days (⌥ sets the
+  start date).
+- **Dates.** Due date; start date — from that day the task shows up in Today.
+- **Quick entry.** ⌃⌥Space from any app. Tokens: `!0`–`!3` priority, `#tag`, `@today`,
+  `@tomorrow`, `@2026-12-31`, and links (YouTrack, Slack, Google, GitHub).
+- **From other apps.** Select text → right-click → Services → **Add to BaU** / **Add to
+  Research**; drop links or text on the window or the Dock icon.
+- **Keyboard.** ⌘K command palette, `j`/`k`, `x` done, `t` Today, `1`–`4` priority, space quick
+  look, ⌘Z undo, ⌘+/⌘− text size.
+- **Links.** A task can link several external items, and several tasks can link one item (e.g.
+  subtasks of an issue): one task mirrors the item (sync updates it, closing it closes the item),
+  the others are related and never close it.
 
-```bash
-scripts/test.sh           # swift test с явным путём к плагину TestingMacros
-scripts/build-app.sh      # build/ToToDoDo.app, DMG и zip
-```
+## Materials
 
-Особенности сборки на CLT:
-- `@State` в SDK macOS 27 — макрос, плагин которого есть только в Xcode. В UI используется
-  `@LocalState` (typealias на `SwiftUI.State`) — пишите его вместо `@State`. Другие
-  SwiftUI-макросы (`@Entry`, `@Previewable`, `#Preview`) тоже недоступны.
-- `swift test` иногда теряет плагин `TestingMacros`; `scripts/test.sh` передаёт его явно.
-
-Релиз — см. `.claude/skills/totododo-release/SKILL.md`.
-
-## Материалы
-
-Раздел «Материалы» в сайдбаре: вставьте текст (транскрипт, заметки, переписку) или перетащите
-текстовый файл. «Обработать» запускает агента: он пишет минуты и предлагает action items, но
-задачи не создаёт — отметьте нужные пункты и нажмите «Создать задачи». Задание агенту —
+Materials in the sidebar: paste text (a transcript, notes, a chat) or drop a text file.
+**Process** starts the agent: it writes minutes and proposes action items but creates no tasks —
+tick the ones you want and press **Create tasks**. The agent's instructions are in
 `integrations/process-material.md`.
 
-## Агент
+## Agent
 
-Приложение само запускает агента (Claude Code, opencode через ACP или любую команду):
+The app starts the agent itself (Claude Code, opencode via ACP, or any command):
 
-- после закрытия/переоткрытия задачи со ссылкой — через ~30 с (окно «Отменить») агент закрывает объект в источнике;
-- по кнопке «Синхронизировать» и по расписанию (Настройки → Агент) — импорт из YouTrack, Slack, Google;
-- по «Поручить агенту» на задаче.
+- after you close or reopen a task with a link — after ~30 s (the Undo window) the agent closes
+  the item in its source;
+- from **Sync** and on a schedule (Settings → Agent) — imports from every MCP server Claude Code
+  has (YouTrack, Slack, Google and generic ones);
+- from **Delegate to Agent** on a task — you write what the agent should do and can pick the
+  folder it runs in.
 
-Окно «Агент» показывает шаги в реальном времени. Всё, что не входит в список разрешённых
-инструментов профиля, агент спрашивает карточкой («Разрешить раз», «Всегда разрешать»,
-«Запретить»; без ответа — отказ). Для Claude Code режим разрешений принудительно `default`, а
-пользовательские хуки отключены, чтобы `defaultMode: auto` или хук не отвечали за вас;
-MCP-серверы из пользовательских настроек остаются доступны.
+The Agent window shows the steps live. Agents run in `~/totododo-agent` by default: its
+`CLAUDE.md` applies to every run, and **Always allow** rules are also saved in its
+`.claude/settings.local.json`, so they work when you run `claude` there.
 
-Задания агенту — в `integrations/` (генерируются из `Sources/MCPServer/Prompts.swift`:
+Approvals are set per profile:
+
+- **Ask for everything** — every call outside the allowed list is asked.
+- **Auto-approve reads** (default) — MCP get/list/search/read tools, file reads and read-only
+  shell chains run without asking; writes, other commands and anything touching secrets are asked.
+- **Claude auto mode** — Claude Code's own auto mode decides, as in the console.
+
+Questions appear as cards (Allow Once / Always allow / Deny); unanswered ones are denied after a
+timeout. For Claude Code, user hooks are switched off so a hook cannot answer for you; the user's
+MCP servers stay available.
+
+The agent's instructions are in `integrations/` (generated from `Sources/MCPServer/Prompts.swift`:
 `swift run ToToDoDo export-prompts integrations`).
 
-Живые тесты с настоящим `claude`/`opencode` (тратят токены):
+## Build
+
+Only the Command Line Tools are needed (no Xcode).
+
+```bash
+scripts/test.sh           # swift test with an explicit path to the TestingMacros plugin
+scripts/build-app.sh      # build/ToToDoDo.app, DMG and zip
+```
+
+Building on the CLT:
+- `@State` in the macOS 27 SDK is a macro whose plugin ships only with Xcode. The UI uses
+  `@LocalState` (a typealias for `SwiftUI.State`) — write it instead of `@State`. Other SwiftUI
+  macros (`@Entry`, `@Previewable`, `#Preview`) are unavailable too.
+- `swift test` sometimes loses the `TestingMacros` plugin; `scripts/test.sh` passes it explicitly.
+- Tests log to a temporary directory, never to the app's log.
+
+Releasing: see `.claude/skills/totododo-release/SKILL.md`.
+
+Live tests with the real `claude`/`opencode` (they spend tokens):
 
 ```bash
 swift build && TOTODODO_LIVE=1 scripts/test.sh --filter 'LiveClaude|LiveACP'
-TOTODODO_LIVE_SYNC=youtrack scripts/test.sh --filter LiveSync   # только чтение, во временную базу
+TOTODODO_LIVE_SYNC=youtrack scripts/test.sh --filter LiveSync   # read-only, into a temporary database
 ```
 
-## Логи
+## Logs
 
-`~/Library/Logs/ToToDoDo/app.jsonl` и `agent-runs/<id>.jsonl`. Настройки → Диагностика.
+`~/Library/Logs/ToToDoDo/app.jsonl` and `agent-runs/<id>.jsonl`. Settings → Diagnostics.

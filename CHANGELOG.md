@@ -70,40 +70,40 @@
 
 ## 0.4.0
 
-- «Материалы»: вставьте транскрипт встречи, заметки или переписку; по кнопке «Обработать» агент пишет минуты (кратко, решения, action items, открытые вопросы) и предлагает пункты. Задачи создаёте вы галочками, они ссылаются на материал.
-- Размер текста: Вид → Крупнее (⌘+), Мельче (⌘−), Обычный размер (⌘0) — во всех окнах и в быстром вводе.
+- Materials: paste a meeting transcript, notes or a chat; **Process** has the agent write minutes (summary, decisions, action items, open questions) and propose items. You create tasks by ticking them; they link back to the material.
+- Text size: View → Bigger (⌘+), Smaller (⌘−), Actual Size (⌘0) — in every window and in quick entry.
 
 ## 0.3.3
 
-- MCP: `upsert_task`/`upsert_tasks` принимают `completed_at` — задачи, уже закрытые в источнике, импортируются с настоящей датой закрытия.
+- MCP: `upsert_task`/`upsert_tasks` accept `completed_at` — tasks already closed in the source are imported with their real close date.
 
 ## 0.3.2
 
-- Задачи YouTrack без ссылки: клик по чипу спрашивает адрес YouTrack и открывает задачу; ссылки начинают работать у всех задач.
+- YouTrack tasks without a URL: clicking the chip asks for the YouTrack address and opens the issue; links then work for every task.
 
 ## 0.3.1
 
-- Плашки обновления и ошибок теперь вверху колонки со списком и не перекрывают сайдбар.
+- Update and error banners sit at the top of the list column and no longer cover the sidebar.
 
 ## 0.3.0
 
-- Агент: Claude Code, opencode (ACP) или своя команда запускаются из приложения; окно «Агент» с шагами в реальном времени, очередью и историей.
-- Разрешения: карточки и уведомления «Разрешить раз / Всегда / Запретить», список разрешённого в профиле.
-- Закрытие задачи со ссылкой через ~30 с закрывает объект в источнике; ошибки видны на задаче.
-- «Синхронизировать» и синхронизация по расписанию: YouTrack, Slack, Google Docs/Sheets; пакетный импорт.
-- «Поручить агенту» на задаче.
-- Быстрый ввод по ⌃⌥Space из любого приложения, напоминания о сроках с кнопками, утренний дайджест.
-- Ссылки и текст из других приложений: Dock, меню «Службы», перетаскивание в окно.
-- Доска по статусам, палитра команд ⌘K, автозапуск при входе.
+- Agent: Claude Code, opencode (ACP) or your own command run from the app; an Agent window with live steps, queue and history.
+- Permissions: cards and notifications with Allow Once / Always / Deny, the allowed list in the profile.
+- Closing a task with a link closes the item in its source after ~30 s; errors show on the task.
+- Sync and scheduled sync: YouTrack, Slack, Google Docs/Sheets; batch import.
+- Delegate to Agent on a task.
+- Quick entry with ⌃⌥Space from any app, due-date reminders with buttons, a morning digest.
+- Links and text from other apps: the Dock, the Services menu, dropping on the window.
+- Board by status, ⌘K command palette, launch at login.
 
 ## 0.2.0
 
-- Задачи: список с группами P0–P3, перетаскивание, «Сегодня», проекты, теги, сроки, панель деталей, отмена (⌘Z).
-- Локальный MCP-сервер: создание и закрытие задач агентами, ссылки на источники, outbox «закрыть в источнике».
-- Экран «Подключить AI» и мост `ToToDoDo mcp-stdio` для Claude Code, Claude Desktop и opencode.
+- Tasks: a list grouped by P0–P3, drag & drop, Today, projects, tags, due dates, details panel, undo (⌘Z).
+- Local MCP server: agents create and close tasks, links to sources, an outbox to close items in the source.
+- Connect AI screen and the `ToToDoDo mcp-stdio` bridge for Claude Code, Claude Desktop and opencode.
 
 ## 0.1.0
 
-- Каркас приложения: окно, менюбар, настройки обновлений и диагностики.
-- Логи в `~/Library/Logs/ToToDoDo/`.
-- Сборка, установка одной командой и автообновление через Sparkle.
+- App skeleton: window, menu bar, update and diagnostics settings.
+- Logs in `~/Library/Logs/ToToDoDo/`.
+- Build, one-command install and auto-update through Sparkle.

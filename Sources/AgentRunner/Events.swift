@@ -1,7 +1,7 @@
 import Core
 import Foundation
 
-/// One step of an agent run, normalised across harnesses for the "Агент" window.
+/// One step of an agent run, normalised across harnesses for the Agent window.
 public struct AgentStep: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
         case info, text, thinking, toolCall, toolResult, permission, error, result
